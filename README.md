@@ -3,7 +3,7 @@
 Diario personale in italiano per seguire dieta e terapia settimanale (Wegovy):
 peso, iniezioni, pasti, sintomi/benessere, acqua e consigli IA.
 Nome visualizzato sul telefono: **Percorso Peso**. Pacchetto: `it.alfredo.wegovytracker`.
-Versione attuale: **1.1.0** (versionCode 3), Android 8.0+ (minSdk 26, targetSdk 34).
+Versione attuale: **1.1.1** (versionCode 4), Android 8.0+ (minSdk 26, targetSdk 34).
 
 > ⚕️ È un diario personale: non sostituisce il parere del medico. Dose e terapia
 > vanno seguite secondo le indicazioni del medico; l'app registra soltanto ciò che inserisci.
@@ -52,7 +52,9 @@ e rimanda al medico per sintomi e dose.
 ## Privacy
 
 Tutti i dati sono **solo sul telefono** (database SQLite locale): nessun account,
-nessun cloud, nessun tracciamento. La connessione internet serve solo per:
+nessun cloud, nessun tracciamento. Il backup cloud automatico di Android è
+disattivato (`allowBackup="false"`) e la chiave API dell'IA è cifrata con
+l'Android Keystore. La connessione internet serve solo per:
 controllo aggiornamenti su GitHub e, se la configuri tu, la chiamata IA via API.
 Permessi: internet, notifiche (promemoria), installazione aggiornamenti,
 avvio dopo riavvio (per riprogrammare il promemoria).
@@ -60,6 +62,14 @@ Backup: da Impostazioni puoi esportare JSON (completo, reimportabile) e CSV.
 Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
+
+- **v1.1.1** — Sicurezza e affidabilità: chiave API IA cifrata con Android
+  Keystore (migrazione automatica), backup cloud Android disattivato (i dati
+  restano solo sul telefono), solo endpoint https per l'IA, date con java.time
+  (thread-safe, parsing rigoroso), import backup con conferma, validazione
+  preventiva e copia di sicurezza automatica ripristinabile, nessun crash
+  modificando i sintomi su una data già registrata. Workflow GitHub Actions
+  per build e release.
 
 - **v1.1.0** — Adattamento Samsung Galaxy Z Fold7: da chiuso navigazione
   inferiore flottante a pillola e layout a una colonna; da aperto (≥600dp)
@@ -79,7 +89,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.1.0.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.1.1.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play
@@ -107,18 +117,17 @@ e apre l'installer di sistema (Android chiede conferma; la prima volta
 potrebbe chiedere di consentire l'installazione da Percorso Peso).
 
 ### Pubblicare una nuova versione
-1. Fai push del codice su `antafini/percorso-peso` (branch principale).
-2. Crea e pusha un tag di versione, es.:
-   `git tag v1.0.1 && git push origin v1.0.1`
-3. Il workflow `.github/workflows/release.yml` compila l'APK firmato
-   (versionName dal tag, versionCode calcolato) e pubblica la release con
-   l'APK allegato. In alternativa, crea la release a mano da GitHub
-   (tag `v1.0.1`) e allega l'APK compilato in locale.
+1. In `app/build.gradle` aumenta `versionCode` di 1 e imposta `versionName`
+   (es. `1.1.2`); aggiungi le note in `.github/release-notes/v1.1.2.md`
+   (sono quelle che l'app mostra nel dialog di aggiornamento).
+2. Fai push e crea il tag corrispondente:
+   `git tag v1.1.2 && git push origin v1.1.2`
+3. Il workflow `.github/workflows/release.yml` verifica che tag e
+   `versionName` coincidano, esegue i test, compila l'APK firmato con la tua
+   chiave (secrets sotto) e pubblica la release con l'APK allegato.
 4. Sul telefono, l'app rileverà l'aggiornamento e proporrà l'installazione.
 
-Per la prima release **v1.0.0** puoi allegare direttamente
-`WegovyTracker-v1.0.0.apk` già compilato, oppure farla generare dal workflow
-pushando il tag `v1.0.0` dopo aver configurato i secrets (sotto).
+Il workflow `.github/workflows/build.yml` compila (debug) ed esegue i test a ogni push.
 
 ### Secrets GitHub Actions richiesti
 In *Settings → Secrets and variables → Actions* del repository:
@@ -162,7 +171,10 @@ Test logica pura (confronto versioni, date):
 
 ## Struttura
 
-- `project/` — sorgenti Android (Java, viste programmatiche, SQLite, nessuna libreria esterna)
-- `WegovyTracker-v1.0.0.apk` — APK firmato pronto da installare
-- `WegovyTracker-source.zip` — sorgenti (senza keystore né password)
-- `private/` — keystore e credenziali (**privato, da backuppare**)
+- `app/src/main/java/it/alfredo/wegovytracker/` — sorgenti Java (viste programmatiche,
+  SQLite, nessuna libreria esterna)
+- `app/src/test/` — test JVM della logica pura (`UtilTest`)
+- `.github/workflows/` — build a ogni push e release su tag
+- `.github/release-notes/` — note di rilascio per versione
+- `build-apk.sh` — build manuale senza Gradle
+- Keystore e password **non** sono nel repository: conservali in un posto sicuro.

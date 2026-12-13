@@ -26,7 +26,10 @@ public class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE symptoms(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT UNIQUE NOT NULL, nausea INTEGER, vomito INTEGER, reflusso INTEGER, stipsi INTEGER, diarrea INTEGER, fame INTEGER, energia INTEGER, umore INTEGER, note TEXT)");
         db.execSQL("CREATE TABLE water(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, ml INTEGER NOT NULL)");
     }
-    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) { /* v1 */ }
+    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
+        // Schema v1. Quando si aumenta VERSION aggiungere qui le migrazioni
+        // (es. if (o < 2) db.execSQL("ALTER TABLE ...")) senza cancellare i dati.
+    }
 
     // ---- modelli semplici ----
     public static class Weight { public long id; public String date, note; public double kg; }
@@ -92,7 +95,14 @@ public class Db extends SQLiteOpenHelper {
         v.put("stipsi", s.stipsi); v.put("diarrea", s.diarrea); v.put("fame", s.fame); v.put("energia", s.energia);
         v.put("umore", s.umore); v.put("note", s.note);
         SQLiteDatabase db = getWritableDatabase();
-        if (s.id > 0) { db.update("symptoms", v, "id=?", new String[]{"" + s.id}); return s.id; }
+        if (s.id > 0) {
+            // La data è UNIQUE: spostare una riga su un giorno già registrato farebbe
+            // fallire l'update (crash). Segnaliamo il conflitto al chiamante.
+            Cursor c = db.rawQuery("SELECT COUNT(*) FROM symptoms WHERE date=? AND id<>?", new String[]{s.date, "" + s.id});
+            boolean taken = c.moveToFirst() && c.getInt(0) > 0; c.close();
+            if (taken) return -1;
+            db.update("symptoms", v, "id=?", new String[]{"" + s.id}); return s.id;
+        }
         return db.insertWithOnConflict("symptoms", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
     public List<Symptom> symptoms() {
@@ -138,9 +148,14 @@ public class Db extends SQLiteOpenHelper {
         return root.toString(2);
     }
 
-    /** Importa sostituendo i dati esistenti. Ritorna numero totale record importati. */
+    /**
+     * Importa sostituendo i dati esistenti. Ritorna numero totale record importati.
+     * Prima di toccare il database controlla tutto il file: date non valide o
+     * campi obbligatori mancanti fanno fallire l'import senza modificare nulla.
+     */
     public int importJson(String json) throws Exception {
         JSONObject root = new JSONObject(json);
+        validateImport(root);
         SQLiteDatabase db = getWritableDatabase();
         int count = 0;
         db.beginTransaction();
@@ -151,7 +166,7 @@ public class Db extends SQLiteOpenHelper {
             JSONArray inj = root.optJSONArray("injections");
             if (inj != null) for (int i = 0; i < inj.length(); i++) { JSONObject o = inj.getJSONObject(i); Injection x = new Injection(); x.datetime = o.getString("datetime"); x.dose = o.getDouble("dose"); x.site = o.optString("site"); x.batch = o.optString("batch"); x.expiry = o.optString("expiry"); x.note = o.optString("note"); saveInjection(x); count++; }
             JSONArray m = root.optJSONArray("meals");
-            if (m != null) for (int i = 0; i < m.length(); i++) { JSONObject o = m.getJSONObject(i); Meal x = new Meal(); x.datetime = o.getString("datetime"); x.type = o.optString("type"); x.descr = o.optString("descr"); x.kcal = o.optInt("kcal"); x.protein = o.optDouble("protein"); x.carbs = o.optDouble("carbs"); x.fat = o.optDouble("fat"); x.satiety = o.optInt("satiety"); x.nausea = o.optInt("nausea"); x.note = o.optString("note"); saveMeal(x); count++; }
+            if (m != null) for (int i = 0; i < m.length(); i++) { JSONObject o = m.getJSONObject(i); Meal x = new Meal(); x.datetime = o.getString("datetime"); x.type = o.optString("type"); x.descr = o.optString("descr"); x.kcal = o.optInt("kcal"); x.protein = o.optDouble("protein", 0); x.carbs = o.optDouble("carbs", 0); x.fat = o.optDouble("fat", 0); x.satiety = o.optInt("satiety"); x.nausea = o.optInt("nausea"); x.note = o.optString("note"); saveMeal(x); count++; }
             JSONArray s = root.optJSONArray("symptoms");
             if (s != null) for (int i = 0; i < s.length(); i++) { JSONObject o = s.getJSONObject(i); Symptom x = new Symptom(); x.date = o.getString("date"); x.nausea = o.optInt("nausea"); x.vomito = o.optInt("vomito"); x.reflusso = o.optInt("reflusso"); x.stipsi = o.optInt("stipsi"); x.diarrea = o.optInt("diarrea"); x.fame = o.optInt("fame"); x.energia = o.optInt("energia"); x.umore = o.optInt("umore"); x.note = o.optString("note"); saveSymptom(x); count++; }
             JSONArray wa = root.optJSONArray("water");
@@ -159,6 +174,31 @@ public class Db extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         return count;
+    }
+
+    private static void validateImport(JSONObject root) throws Exception {
+        if (root.optJSONArray("weights") == null && root.optJSONArray("injections") == null
+                && root.optJSONArray("meals") == null && root.optJSONArray("symptoms") == null
+                && root.optJSONArray("water") == null)
+            throw new IllegalArgumentException("Il file non sembra un backup di Percorso Peso.");
+        checkDates(root.optJSONArray("weights"), "date", false, "peso");
+        checkDates(root.optJSONArray("injections"), "datetime", true, "iniezione");
+        checkDates(root.optJSONArray("meals"), "datetime", true, "pasto");
+        checkDates(root.optJSONArray("symptoms"), "date", false, "sintomi");
+        checkDates(root.optJSONArray("water"), "date", false, "acqua");
+        JSONArray w = root.optJSONArray("weights");
+        if (w != null) for (int i = 0; i < w.length(); i++) {
+            double kg = w.getJSONObject(i).getDouble("kg");
+            if (Double.isNaN(kg) || kg <= 0) throw new IllegalArgumentException("Peso non valido alla riga " + (i + 1) + ".");
+        }
+    }
+    private static void checkDates(JSONArray a, String field, boolean withTime, String what) throws Exception {
+        if (a == null) return;
+        for (int i = 0; i < a.length(); i++) {
+            String v = a.getJSONObject(i).getString(field);
+            boolean ok = withTime ? (Util.isValidDateTime(v) || Util.isValidDate(v)) : Util.isValidDate(v);
+            if (!ok) throw new IllegalArgumentException("Data non valida in " + what + " (riga " + (i + 1) + "): " + v);
+        }
     }
 
     public String exportCsv() {

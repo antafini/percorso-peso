@@ -1020,7 +1020,11 @@ public class MainActivity extends Activity {
             s.nausea = holders[0][0]; s.vomito = holders[1][0]; s.reflusso = holders[2][0]; s.stipsi = holders[3][0];
             s.diarrea = holders[4][0]; s.fame = holders[5][0]; s.energia = holders[6][0]; s.umore = holders[7][0];
             s.note = note.getText().toString().trim();
-            db.saveSymptom(s);
+            if (db.saveSymptom(s) < 0) {
+                toast("Esiste già una registrazione dei sintomi per quella data: modifica quella.");
+                showTab("sintomi");
+                return;
+            }
             toast("Salvato."); showTab("sintomi");
         });
     }
@@ -1119,21 +1123,25 @@ public class MainActivity extends Activity {
         api.addView(label("Endpoint base URL")); api.addView(endpoint);
         EditText model = input("Modello (es. gpt-4o-mini)", prefs.getString("aiModel", ""), InputType.TYPE_CLASS_TEXT);
         api.addView(label("Modello")); api.addView(model);
-        EditText key = input("Chiave API", prefs.getString("aiKey", ""), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText key = input("Chiave API", SecureStore.get(prefs, "aiKey"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         api.addView(label("Chiave API (salvata solo sul telefono)")); api.addView(key);
         TextView answer = body("");
         api.addView(secondaryBtn("Salva impostazioni IA", v -> {
-            prefs.edit().putString("aiEndpoint", endpoint.getText().toString().trim())
-                    .putString("aiModel", model.getText().toString().trim())
-                    .putString("aiKey", key.getText().toString().trim()).apply();
-            toast("Impostazioni IA salvate sul telefono.");
+            String ep = endpoint.getText().toString().trim();
+            if (!ep.isEmpty() && !isHttps(ep)) { toast("L'endpoint deve iniziare con https:// (la chiave e i dati viaggerebbero in chiaro)."); return; }
+            prefs.edit().putString("aiEndpoint", ep)
+                    .putString("aiModel", model.getText().toString().trim()).apply();
+            SecureStore.put(prefs, "aiKey", key.getText().toString().trim());
+            toast("Impostazioni IA salvate sul telefono (chiave cifrata).");
         }));
         api.addView(primaryBtn("Chiedi consiglio in app", v -> {
             String ep = endpoint.getText().toString().trim();
             String md = model.getText().toString().trim();
             String k = key.getText().toString().trim();
             if (ep.isEmpty() || md.isEmpty() || k.isEmpty()) { toast("Compila endpoint, modello e chiave API."); return; }
-            prefs.edit().putString("aiEndpoint", ep).putString("aiModel", md).putString("aiKey", k).apply();
+            if (!isHttps(ep)) { toast("L'endpoint deve iniziare con https:// (la chiave e i dati viaggerebbero in chiaro)."); return; }
+            prefs.edit().putString("aiEndpoint", ep).putString("aiModel", md).apply();
+            SecureStore.put(prefs, "aiKey", k);
             answer.setText("Sto chiedendo il consiglio…");
             askAiApi(ep, md, k, preview.getText().toString(), answer);
         }));
@@ -1141,11 +1149,17 @@ public class MainActivity extends Activity {
         content.addView(api);
     }
 
+    static boolean isHttps(String url) {
+        return url != null && url.trim().toLowerCase(Locale.ROOT).startsWith("https://");
+    }
+
     void askAiApi(String endpoint, String model, String key, String userText, TextView answer) {
+        if (!isHttps(endpoint)) { answer.setText("Endpoint non sicuro: usa un indirizzo https://."); return; }
         new Thread(() -> {
             try {
                 String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
                 HttpURLConnection c = (HttpURLConnection) new URL(base + "/chat/completions").openConnection();
+                c.setInstanceFollowRedirects(false); // niente redirect: la chiave non deve finire altrove
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setRequestProperty("Authorization", "Bearer " + key);
@@ -1351,12 +1365,18 @@ public class MainActivity extends Activity {
         backup.addView(caption("I dati sono solo su questo telefono: esporta un backup JSON ogni tanto e conservalo al sicuro."));
         backup.addView(secondaryBtn("⬇️ Esporta backup JSON", v -> createDoc("percorso-peso-backup.json", "application/json", REQ_EXPORT)));
         backup.addView(secondaryBtn("⬇️ Esporta CSV (peso, iniezioni, pasti)", v -> createDoc("percorso-peso.csv", "text/csv", REQ_CSV)));
-        backup.addView(secondaryBtn("⬆️ Importa backup JSON (sostituisce i dati)", v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
-            startActivityForResult(i, REQ_IMPORT);
-        }));
+        backup.addView(secondaryBtn("⬆️ Importa backup JSON (sostituisce i dati)", v -> new AlertDialog.Builder(this)
+                .setTitle("Importare un backup?")
+                .setMessage("I dati attuali verranno sostituiti da quelli del file. Prima dell'import l'app salva automaticamente una copia dei dati attuali (ultime 5 copie, dentro l'app).")
+                .setPositiveButton("Scegli file", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_IMPORT);
+                })
+                .setNegativeButton("Annulla", null)
+                .show()));
+        backup.addView(secondaryBtn("↩️ Ripristina i dati prima dell'ultimo import", v -> restoreLastSafetyBackup()));
         settingCards.add(backup);
 
         LinearLayout about = card();
@@ -1396,12 +1416,52 @@ public class MainActivity extends Activity {
                         while ((line = r.readLine()) != null) sb.append(line).append('\n');
                         json = sb.toString();
                     }
+                    saveSafetyBackup();
                     int n = db.importJson(json);
                     runOnUiThread(() -> { toast("Importati " + n + " record."); showTab("home"); });
                 }
+            } catch (IllegalArgumentException e) {
+                runOnUiThread(() -> toast("Import annullato, dati non modificati. " + e.getMessage()));
             } catch (Exception e) {
-                runOnUiThread(() -> toast("Operazione non riuscita: file non valido o non accessibile."));
+                runOnUiThread(() -> toast("Operazione non riuscita: file non valido o non accessibile. I dati non sono stati modificati."));
             }
         }).start();
+    }
+
+    /** Copia di sicurezza dei dati attuali prima di un import (si tengono le ultime 5). */
+    void saveSafetyBackup() throws Exception {
+        java.io.File dir = new java.io.File(getFilesDir(), "safety-backups");
+        if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("cartella backup non creata");
+        String name = "prima-import-" + System.currentTimeMillis() + ".json";
+        try (OutputStream os = new java.io.FileOutputStream(new java.io.File(dir, name))) {
+            os.write(db.exportJson().getBytes(StandardCharsets.UTF_8));
+        }
+        java.io.File[] files = dir.listFiles((d, n) -> n.startsWith("prima-import-") && n.endsWith(".json"));
+        if (files != null && files.length > 5) {
+            java.util.Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
+            for (int i = 0; i < files.length - 5; i++) files[i].delete();
+        }
+    }
+
+    void restoreLastSafetyBackup() {
+        java.io.File dir = new java.io.File(getFilesDir(), "safety-backups");
+        java.io.File[] files = dir.listFiles((d, n) -> n.startsWith("prima-import-") && n.endsWith(".json"));
+        if (files == null || files.length == 0) { toast("Nessuna copia di sicurezza disponibile."); return; }
+        java.util.Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
+        java.io.File last = files[files.length - 1];
+        new AlertDialog.Builder(this)
+                .setTitle("Ripristinare i dati?")
+                .setMessage("Torni ai dati com'erano prima dell'ultimo import. I dati attuali verranno sostituiti.")
+                .setPositiveButton("Ripristina", (d, w) -> new Thread(() -> {
+                    try (InputStream in = new java.io.FileInputStream(last)) {
+                        int n = db.importJson(UpdateChecker.readAll(in));
+                        last.delete();
+                        runOnUiThread(() -> { toast("Ripristinati " + n + " record."); showTab("home"); });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> toast("Ripristino non riuscito."));
+                    }
+                }).start())
+                .setNegativeButton("Annulla", null)
+                .show();
     }
 }

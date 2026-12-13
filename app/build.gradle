@@ -8,9 +8,10 @@ android {
         applicationId "it.alfredo.wegovytracker"
         minSdk 26
         targetSdk 34
-        // La CI sovrascrive questi valori dal tag Git (vX.Y.Z).
-        versionCode 3
-        versionName "1.1.0"
+        // Il workflow di release verifica che il tag Git (vX.Y.Z) coincida con versionName.
+        // Ad ogni release aumentare versionCode di 1.
+        versionCode 4
+        versionName "1.1.1"
     }
 
     buildFeatures { buildConfig true }
