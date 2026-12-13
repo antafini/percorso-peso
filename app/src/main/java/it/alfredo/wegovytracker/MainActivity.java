@@ -59,26 +59,44 @@ import java.util.Map;
  * Singola Activity, viste programmatiche, nessuna dipendenza esterna.
  */
 public class MainActivity extends Activity {
-    // palette colori di sistema iOS
-    static final int BG = Color.rgb(242, 242, 247);          // systemGroupedBackground
-    static final int CARD = Color.WHITE;
-    static final int CARD2 = Color.rgb(238, 238, 240);       // riempimento campi
-    static final int TEXT = Color.rgb(28, 28, 30);
-    static final int MUTED = Color.rgb(138, 138, 142);       // secondaryLabel
-    static final int ACCENT = Color.rgb(0, 122, 255);        // systemBlue (azioni)
-    static final int ACCENT_DARK = Color.rgb(0, 98, 204);
-    static final int TEAL = Color.rgb(48, 176, 199);         // systemTeal
-    static final int ACCENT2 = Color.rgb(50, 173, 230);      // systemCyan (acqua)
-    static final int WARN = Color.rgb(255, 149, 0);          // systemOrange (iniezioni)
-    static final int VIOLET = Color.rgb(88, 86, 214);        // systemIndigo
-    static final int CORAL = Color.rgb(255, 45, 85);         // systemPink (calorie)
-    static final int WEIGHT = Color.rgb(175, 82, 222);       // systemPurple (peso, come app Salute)
-    static final int GREEN = Color.rgb(52, 199, 89);         // systemGreen
-    static final int RED = Color.rgb(255, 59, 48);           // systemRed
-    static final int LINE = Color.rgb(198, 198, 200);        // separator
-    static final int CHEVRON = Color.rgb(196, 196, 199);
-    static final int TAB_INACTIVE = Color.rgb(153, 153, 158);
-    static final int BAR = Color.rgb(249, 249, 249);
+    // palette colori di sistema iOS: valori impostati da applyPalette() (chiaro o scuro)
+    static int BG, CARD, CARD2, TEXT, MUTED, ACCENT, ACCENT_DARK, TEAL, ACCENT2, WARN, VIOLET,
+            CORAL, WEIGHT, GREEN, RED, LINE, CHEVRON, TAB_INACTIVE, BAR;
+    static boolean DARK;
+    static { applyPalette(false); }
+
+    /** Imposta i colori di sistema iOS nella variante chiara o scura. */
+    static void applyPalette(boolean dark) {
+        DARK = dark;
+        if (!dark) {
+            BG = Color.rgb(242, 242, 247); CARD = Color.WHITE; CARD2 = Color.rgb(238, 238, 240);
+            TEXT = Color.rgb(28, 28, 30); MUTED = Color.rgb(138, 138, 142);
+            ACCENT = Color.rgb(0, 122, 255); ACCENT_DARK = Color.rgb(0, 98, 204);
+            TEAL = Color.rgb(48, 176, 199); ACCENT2 = Color.rgb(50, 173, 230); WARN = Color.rgb(255, 149, 0);
+            VIOLET = Color.rgb(88, 86, 214); CORAL = Color.rgb(255, 45, 85); WEIGHT = Color.rgb(175, 82, 222);
+            GREEN = Color.rgb(52, 199, 89); RED = Color.rgb(255, 59, 48);
+            LINE = Color.rgb(198, 198, 200); CHEVRON = Color.rgb(196, 196, 199);
+            TAB_INACTIVE = Color.rgb(153, 153, 158); BAR = Color.rgb(249, 249, 249);
+        } else {
+            BG = Color.BLACK; CARD = Color.rgb(28, 28, 30); CARD2 = Color.rgb(44, 44, 46);
+            TEXT = Color.WHITE; MUTED = Color.rgb(152, 152, 159);
+            ACCENT = Color.rgb(10, 132, 255); ACCENT_DARK = Color.rgb(64, 156, 255);
+            TEAL = Color.rgb(64, 200, 224); ACCENT2 = Color.rgb(100, 210, 255); WARN = Color.rgb(255, 159, 10);
+            VIOLET = Color.rgb(94, 92, 230); CORAL = Color.rgb(255, 55, 95); WEIGHT = Color.rgb(191, 90, 242);
+            GREEN = Color.rgb(48, 209, 88); RED = Color.rgb(255, 69, 58);
+            LINE = Color.rgb(56, 56, 58); CHEVRON = Color.rgb(90, 90, 94);
+            TAB_INACTIVE = Color.rgb(125, 125, 130); BAR = Color.rgb(22, 22, 23);
+        }
+    }
+
+    /** Tema scelto in Impostazioni: "auto" (segue il telefono), "light" o "dark". */
+    boolean wantsDark() {
+        String mode = getSharedPreferences(ReminderReceiver.PREFS, MODE_PRIVATE).getString("theme", "auto");
+        if ("dark".equals(mode)) return true;
+        if ("light".equals(mode)) return false;
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
     static final Typeface SEMI = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
@@ -99,6 +117,10 @@ public class MainActivity extends Activity {
     static final int REQ_EXPORT = 101, REQ_IMPORT = 102, REQ_CSV = 103, REQ_NOTIF = 104;
 
     @Override protected void onCreate(Bundle saved) {
+        boolean dark = wantsDark();
+        applyPalette(dark);
+        // tema di sistema coerente: dialog, selettori data/ora e menu seguono chiaro/scuro
+        if (dark) setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(saved);
         db = new Db(this);
         prefs = getSharedPreferences(ReminderReceiver.PREFS, MODE_PRIVATE);
@@ -149,8 +171,10 @@ public class MainActivity extends Activity {
             root.addView(navBar, new LinearLayout.LayoutParams(-1, -2));
         }
         getWindow().setStatusBarColor(BG);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
         getWindow().setNavigationBarColor(BAR);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(DARK ? 0
+                : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         setContentView(root);
     }
 
@@ -452,7 +476,7 @@ public class MainActivity extends Activity {
     }
     EditText input(String hint, String value, int inputType) {
         EditText e = new EditText(this);
-        e.setHint(hint); e.setHintTextColor(Color.rgb(170, 170, 176)); e.setTextColor(TEXT);
+        e.setHint(hint); e.setHintTextColor(DARK ? Color.rgb(110, 110, 116) : Color.rgb(170, 170, 176)); e.setTextColor(TEXT);
         e.setText(value == null ? "" : value);
         e.setInputType(inputType); e.setTextSize(17); e.setMinHeight(dp(48));
         GradientDrawable g = new GradientDrawable(); g.setColor(CARD2); g.setCornerRadius(dp(10));
@@ -1545,6 +1569,40 @@ public class MainActivity extends Activity {
                 .show()));
         backup.addView(secondaryBtn("Ripristina i dati prima dell'ultimo import", v -> restoreLastSafetyBackup()));
         settingCards.add(backup);
+
+        LinearLayout look = card();
+        look.addView(heading("Aspetto"));
+        look.addView(caption("Automatico segue il tema chiaro/scuro del telefono."));
+        String cur = prefs.getString("theme", "auto");
+        String[][] modes = {{"auto", "Automatico"}, {"light", "Chiaro"}, {"dark", "Scuro"}};
+        LinearLayout seg = row();
+        GradientDrawable sg = new GradientDrawable();
+        sg.setColor(CARD2); sg.setCornerRadius(dp(10));
+        seg.setBackground(sg);
+        seg.setPadding(dp(2), dp(2), dp(2), dp(2));
+        for (String[] m : modes) {
+            boolean sel = m[0].equals(cur);
+            TextView t = new TextView(this);
+            t.setText(m[1]); t.setTextSize(14.5f); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
+            t.setTextColor(TEXT); t.setTypeface(sel ? SEMI : Typeface.DEFAULT);
+            t.setPadding(dp(4), dp(8), dp(4), dp(8));
+            if (sel) {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(DARK ? Color.rgb(99, 99, 102) : Color.WHITE); g.setCornerRadius(dp(8));
+                t.setBackground(g); t.setElevation(dp(1));
+            }
+            t.setOnClickListener(v -> {
+                if (m[0].equals(prefs.getString("theme", "auto"))) return;
+                prefs.edit().putString("theme", m[0]).apply();
+                recreate();
+            });
+            seg.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(-1, -2);
+        segLp.topMargin = dp(8);
+        seg.setLayoutParams(segLp);
+        look.addView(seg);
+        settingCards.add(0, look);
 
         LinearLayout about = card();
         about.addView(heading("Informazioni"));

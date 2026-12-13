@@ -22,7 +22,7 @@ public class BarsView extends View {
         super(ctx);
         this.color = color;
         float d = getResources().getDisplayMetrics().density;
-        text.setColor(Color.rgb(142, 142, 147)); text.setTextSize(11.5f * d);
+        text.setColor(MainActivity.MUTED); text.setTextSize(11.5f * d);
         text.setTextAlign(Paint.Align.CENTER);
         goalPaint.setColor(MainActivity.GREEN); goalPaint.setStyle(Paint.Style.STROKE);
         goalPaint.setStrokeWidth(1.4f * d);

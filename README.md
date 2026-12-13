@@ -26,7 +26,7 @@ Versione attuale: **1.2.0** (versionCode 5), Android 8.0+ (minSdk 26, targetSdk 
   fame, energia, umore, tutti 0–5) con nota.
 - **Acqua**: +200/+250/+500 ml, quantità personalizzata, obiettivo giornaliero, ultimi 7 giorni.
 - **Consigli IA** (vedi sotto).
-- **Impostazioni**: altezza, peso obiettivo, obiettivi kcal/proteine/acqua, promemoria,
+- **Impostazioni**: tema (automatico/chiaro/scuro), altezza, peso obiettivo, obiettivi kcal/proteine/acqua, promemoria,
   repository GitHub per gli aggiornamenti, backup/export/import, versione.
 
 ## Consigli IA — due modalità
@@ -73,6 +73,8 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
   **Tendenza e previsione**: media mobile a 7 giorni sul grafico, tendenza in
   kg/settimana sulle ultime 4 settimane e data stimata per l'obiettivo (Home,
   Peso e riepilogo per l'IA). Acqua: grafico a barre degli ultimi 7 giorni.
+  **Tema chiaro/scuro** in Impostazioni → Aspetto: Automatico (segue il
+  telefono), Chiaro o Scuro, con i colori scuri di iOS.
 
 - **v1.1.1** — Sicurezza e affidabilità: chiave API IA cifrata con Android
   Keystore (migrazione automatica), backup cloud Android disattivato (i dati

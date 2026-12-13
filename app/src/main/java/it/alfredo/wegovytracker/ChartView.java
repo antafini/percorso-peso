@@ -19,8 +19,8 @@ import java.util.List;
  * media mobile a 7 giorni (la tendenza), area sfumata e obiettivo tratteggiato.
  */
 public class ChartView extends View {
-    private static final int COLOR = MainActivity.WEIGHT;
-    private static final int TARGET = MainActivity.GREEN;
+    private final int COLOR = MainActivity.WEIGHT;
+    private final int TARGET = MainActivity.GREEN;
 
     private List<Db.Weight> data;
     private double[] avg;
@@ -44,9 +44,9 @@ public class ChartView extends View {
         line.setStrokeJoin(Paint.Join.ROUND);
         area.setStyle(Paint.Style.FILL);
         dot.setStyle(Paint.Style.FILL);
-        dotRing.setColor(Color.WHITE); dotRing.setStyle(Paint.Style.FILL);
-        grid.setColor(Color.rgb(229, 229, 234)); grid.setStrokeWidth(Math.max(1f, 0.6f * d));
-        text.setColor(Color.rgb(142, 142, 147)); text.setTextSize(11.5f * d);
+        dotRing.setColor(MainActivity.CARD); dotRing.setStyle(Paint.Style.FILL);
+        grid.setColor(MainActivity.DARK ? Color.rgb(58, 58, 60) : Color.rgb(229, 229, 234)); grid.setStrokeWidth(Math.max(1f, 0.6f * d));
+        text.setColor(MainActivity.MUTED); text.setTextSize(11.5f * d);
         targetPaint.setColor(TARGET);
         targetPaint.setStrokeWidth(1.6f * d);
         targetPaint.setStyle(Paint.Style.STROKE);
