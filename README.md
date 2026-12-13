@@ -3,7 +3,7 @@
 Diario personale in italiano per seguire dieta e terapia settimanale (Wegovy):
 peso, iniezioni, pasti, sintomi/benessere, acqua e consigli IA.
 Nome visualizzato sul telefono: **Percorso Peso**. Pacchetto: `it.alfredo.wegovytracker`.
-Versione attuale: **1.1.1** (versionCode 4), Android 8.0+ (minSdk 26, targetSdk 34).
+Versione attuale: **1.2.0** (versionCode 5), Android 8.0+ (minSdk 26, targetSdk 34).
 
 > ⚕️ È un diario personale: non sostituisce il parere del medico. Dose e terapia
 > vanno seguite secondo le indicazioni del medico; l'app registra soltanto ciò che inserisci.
@@ -13,7 +13,9 @@ Versione attuale: **1.1.1** (versionCode 4), Android 8.0+ (minSdk 26, targetSdk 
 - **Home**: peso attuale, variazione dall'inizio e a 7/30 giorni, IMC (se imposti l'altezza),
   progresso verso l'obiettivo, prossima iniezione con giorni rimanenti e sito suggerito
   per la rotazione, totali di oggi (kcal, proteine, acqua), pulsanti rapidi.
-- **Peso**: aggiungi/modifica/elimina pesate, grafico a linee, statistiche.
+- **Peso**: aggiungi/modifica/elimina pesate, grafico con media mobile a 7 giorni,
+  statistiche, **tendenza** (kg/settimana) e **previsione** della data in cui
+  raggiungi l'obiettivo.
 - **Iniezioni**: data/ora, dose in mg (scorciatoie 0,25 / 0,5 / 1 / 1,7 / 2,4 + valore libero),
   sito (addome/coscia/braccio, sinistra/destra) con suggerimento di rotazione,
   lotto e scadenza facoltativi, prossima scadenza a +7 giorni, promemoria settimanale
@@ -64,6 +66,14 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.2.0** — Nuova grafica stile iOS: colori di sistema, card bianche su
+  sfondo grigio, tab bar a tutta larghezza con icone a linea disegnate in
+  codice (niente più emoji), liste raggruppate con separatori, menu
+  Modifica/Elimina toccando una riga, pulsanti "tinted". Nuova funzione
+  **Tendenza e previsione**: media mobile a 7 giorni sul grafico, tendenza in
+  kg/settimana sulle ultime 4 settimane e data stimata per l'obiettivo (Home,
+  Peso e riepilogo per l'IA). Acqua: grafico a barre degli ultimi 7 giorni.
+
 - **v1.1.1** — Sicurezza e affidabilità: chiave API IA cifrata con Android
   Keystore (migrazione automatica), backup cloud Android disattivato (i dati
   restano solo sul telefono), solo endpoint https per l'IA, date con java.time
@@ -93,7 +103,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.1.1.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.2.0.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

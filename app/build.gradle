@@ -10,8 +10,8 @@ android {
         targetSdk 34
         // Il workflow di release verifica che il tag Git (vX.Y.Z) coincida con versionName.
         // Ad ogni release aumentare versionCode di 1.
-        versionCode 4
-        versionName "1.1.1"
+        versionCode 5
+        versionName "1.2.0"
     }
 
     buildFeatures { buildConfig true }

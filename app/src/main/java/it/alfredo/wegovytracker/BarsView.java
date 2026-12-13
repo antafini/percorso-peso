@@ -1,0 +1,60 @@
+package it.alfredo.wegovytracker;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.View;
+
+/** Grafico a barre semplice (es. acqua degli ultimi 7 giorni) con linea obiettivo. */
+public class BarsView extends View {
+    private float[] values = new float[0];
+    private String[] labels = new String[0];
+    private float goal;
+    private final int color;
+    private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint goalPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public BarsView(Context ctx, int color) {
+        super(ctx);
+        this.color = color;
+        float d = getResources().getDisplayMetrics().density;
+        text.setColor(Color.rgb(142, 142, 147)); text.setTextSize(11.5f * d);
+        text.setTextAlign(Paint.Align.CENTER);
+        goalPaint.setColor(MainActivity.GREEN); goalPaint.setStyle(Paint.Style.STROKE);
+        goalPaint.setStrokeWidth(1.4f * d);
+        goalPaint.setPathEffect(new DashPathEffect(new float[]{5f * d, 4f * d}, 0));
+        setMinimumHeight((int) (150 * d));
+    }
+
+    public void setData(float[] v, String[] l, float goal) {
+        values = v; labels = l; this.goal = goal; invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        int n = values.length;
+        if (n == 0) return;
+        float d = getResources().getDisplayMetrics().density;
+        float w = getWidth(), h = getHeight(), padB = 22f * d, padT = 8f * d;
+        float max = goal;
+        for (float v : values) max = Math.max(max, v);
+        if (max <= 0) max = 1;
+        float slot = w / n, bw = Math.min(28f * d, slot * 0.55f);
+        for (int i = 0; i < n; i++) {
+            float cx = slot * i + slot / 2f;
+            float bh = (h - padT - padB) * values[i] / max;
+            boolean reached = goal > 0 && values[i] >= goal;
+            bar.setColor(i == n - 1 || reached ? color : Color.argb(90, Color.red(color), Color.green(color), Color.blue(color)));
+            if (bh > 0) c.drawRoundRect(new RectF(cx - bw / 2f, h - padB - Math.max(bh, 4f * d), cx + bw / 2f, h - padB), 5f * d, 5f * d, bar);
+            c.drawText(labels[i], cx, h - 5f * d, text);
+        }
+        if (goal > 0) {
+            float y = h - padB - (h - padT - padB) * goal / max;
+            c.drawLine(0, y, w, y, goalPaint);
+        }
+    }
+}

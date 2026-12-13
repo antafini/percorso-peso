@@ -55,6 +55,12 @@ public final class Util {
         LocalDate d = localDate(iso);
         return d == null ? String.valueOf(iso) : d.format(DATE_IT);
     }
+    public static final DateTimeFormatter DATE_SHORT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ITALY);
+    /** Data breve per spazi stretti (es. "ven 18 dic"). */
+    public static String fmtDateShort(String iso) {
+        LocalDate d = localDate(iso);
+        return d == null ? String.valueOf(iso) : d.format(DATE_SHORT);
+    }
     public static String fmtDateTime(String iso) {
         LocalDateTime dt = localDateTime(iso);
         if (dt != null) return dt.format(DATETIME_IT);
@@ -72,6 +78,72 @@ public final class Util {
         LocalDate a = localDate(aIso), b = localDate(bIso);
         if (a == null || b == null) return 0;
         return ChronoUnit.DAYS.between(a, b);
+    }
+
+    // ---------- tendenza e previsione ----------
+
+    /** Risultato dell'analisi della tendenza del peso. */
+    public static final class Trend {
+        public static final int NO_TARGET = 0, FORECAST = 1, NOT_LOSING = 2, TOO_FAR = 3, REACHED = 4;
+        /** Variazione stimata in kg a settimana (negativa = in calo). */
+        public double kgPerWeek;
+        /** Peso "di tendenza" all'ultima pesata (meno sensibile agli sbalzi del singolo giorno). */
+        public double trendKg;
+        /** Data stimata (yyyy-MM-dd) in cui si raggiunge l'obiettivo, se status == FORECAST. */
+        public String targetDate;
+        public int status;
+        public int points;
+        public int spanDays;
+    }
+
+    /**
+     * Regressione lineare sulle pesate degli ultimi windowDays giorni (rispetto all'ultima pesata).
+     * Servono almeno 3 pesate distribuite su almeno 7 giorni, altrimenti ritorna null.
+     * Le liste devono essere ordinate per data crescente.
+     */
+    public static Trend trend(java.util.List<String> dates, java.util.List<Double> kgs, int windowDays, Double targetKg) {
+        if (dates == null || kgs == null || dates.size() != kgs.size() || dates.isEmpty()) return null;
+        String lastDate = dates.get(dates.size() - 1);
+        java.util.List<double[]> pts = new java.util.ArrayList<>();
+        for (int i = 0; i < dates.size(); i++) {
+            if (localDate(dates.get(i)) == null) continue;
+            long x = daysBetween(lastDate, dates.get(i)); // <= 0
+            if (x > -windowDays) pts.add(new double[]{x, kgs.get(i)});
+        }
+        if (pts.size() < 3) return null;
+        double minX = 0;
+        for (double[] p : pts) minX = Math.min(minX, p[0]);
+        if (-minX < 7) return null;
+        double n = pts.size(), sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (double[] p : pts) { sx += p[0]; sy += p[1]; sxx += p[0] * p[0]; sxy += p[0] * p[1]; }
+        double den = n * sxx - sx * sx;
+        if (den == 0) return null;
+        double b = (n * sxy - sx * sy) / den;     // kg al giorno
+        double a = (sy - b * sx) / n;              // peso di tendenza all'ultima data (x = 0)
+        Trend t = new Trend();
+        t.kgPerWeek = b * 7; t.trendKg = a; t.points = pts.size(); t.spanDays = (int) -minX;
+        if (targetKg == null || targetKg <= 0) { t.status = Trend.NO_TARGET; return t; }
+        if (a <= targetKg) { t.status = Trend.REACHED; return t; }
+        if (b >= -0.01 / 7) { t.status = Trend.NOT_LOSING; return t; } // meno di 10 g a settimana
+        double days = (a - targetKg) / -b;
+        if (days > 730) { t.status = Trend.TOO_FAR; return t; }
+        t.status = Trend.FORECAST;
+        t.targetDate = addDays(lastDate, (int) Math.ceil(days - 1e-6));
+        return t;
+    }
+
+    /** Media mobile: per ogni pesata, media delle pesate nei windowDays giorni fino a quella data inclusa. */
+    public static double[] movingAverage(java.util.List<String> dates, java.util.List<Double> kgs, int windowDays) {
+        double[] out = new double[dates.size()];
+        for (int i = 0; i < dates.size(); i++) {
+            double sum = 0; int n = 0;
+            for (int j = i; j >= 0; j--) {
+                if (daysBetween(dates.get(j), dates.get(i)) >= windowDays) break;
+                sum += kgs.get(j); n++;
+            }
+            out[i] = n > 0 ? sum / n : kgs.get(i);
+        }
+        return out;
     }
 
     public static double parseDouble(String s, double def) {

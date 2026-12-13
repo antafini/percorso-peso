@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Stile iOS: sfondo grigio di sistema, blu iOS per le azioni, barre chiare. -->
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F6F8F7</item>
-        <item name="android:colorAccent">#0E9F6E</item>
-        <item name="android:statusBarColor">#F6F8F7</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">#F2F2F7</item>
+        <item name="android:colorAccent">#007AFF</item>
+        <item name="android:colorPrimary">#F9F9F9</item>
+        <item name="android:colorControlActivated">#007AFF</item>
+        <item name="android:statusBarColor">#F2F2F7</item>
+        <item name="android:navigationBarColor">#F9F9F9</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+    </style>
+    <style name="AppDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#007AFF</item>
+        <item name="android:colorControlActivated">#007AFF</item>
     </style>
 </resources>

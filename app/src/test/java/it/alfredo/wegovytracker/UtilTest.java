@@ -18,6 +18,24 @@ public class UtilTest {
         assertTrue(Util.isValidDateTime("2026-12-13 09:05") && !Util.isValidDateTime("2026-12-13 25:00"), "isValidDateTime");
         assertTrue(Util.fmtDate("2026-12-13").contains("dic"), "fmtDate italiano");
         assertTrue("??".equals(Util.fmtDate("??")), "fmtDate non valida non inventa date");
+        // tendenza: -0,1 kg al giorno per 21 giorni = -0,7 kg/settimana
+        java.util.List<String> d = new java.util.ArrayList<>();
+        java.util.List<Double> k = new java.util.ArrayList<>();
+        for (int i = 0; i <= 21; i += 3) { d.add(Util.addDays("2026-11-01", i)); k.add(100 - 0.1 * i); }
+        Util.Trend t = Util.trend(d, k, 28, 90.0);
+        assertTrue(t != null && Math.abs(t.kgPerWeek + 0.7) < 1e-6, "pendenza -0,7 kg/sett");
+        assertTrue(Math.abs(t.trendKg - 97.9) < 1e-6, "peso di tendenza");
+        assertTrue(t.status == Util.Trend.FORECAST && "2027-02-09".equals(t.targetDate), "previsione obiettivo " + (t == null ? null : t.targetDate));
+        assertTrue(Util.trend(d, k, 28, 98.5).status == Util.Trend.REACHED, "obiettivo raggiunto");
+        assertTrue(Util.trend(d, k, 28, null).status == Util.Trend.NO_TARGET, "senza obiettivo");
+        assertTrue(Util.trend(d, k, 28, 10.0).status == Util.Trend.TOO_FAR, "obiettivo troppo lontano");
+        java.util.List<Double> up = new java.util.ArrayList<>();
+        for (int i = 0; i < d.size(); i++) up.add(90 + 0.05 * i);
+        assertTrue(Util.trend(d, up, 28, 80.0).status == Util.Trend.NOT_LOSING, "peso in aumento");
+        assertTrue(Util.trend(d.subList(0, 2), k.subList(0, 2), 28, 90.0) == null, "dati insufficienti");
+        double[] ma = Util.movingAverage(java.util.Arrays.asList("2026-12-01", "2026-12-02", "2026-12-10"),
+                java.util.Arrays.asList(100.0, 98.0, 95.0), 7);
+        assertTrue(ma[0] == 100 && ma[1] == 99 && ma[2] == 95, "media mobile 7 giorni");
         System.out.println("UtilTest: tutti i test superati");
     }
     static void assertTrue(boolean cond, String name) {

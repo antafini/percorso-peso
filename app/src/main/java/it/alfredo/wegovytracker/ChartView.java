@@ -11,11 +11,19 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.View;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Grafico del peso: linea morbida, area sfumata, obiettivo tratteggiato. */
+/**
+ * Grafico del peso stile app Salute: punti per le singole pesate, linea della
+ * media mobile a 7 giorni (la tendenza), area sfumata e obiettivo tratteggiato.
+ */
 public class ChartView extends View {
+    private static final int COLOR = MainActivity.WEIGHT;
+    private static final int TARGET = MainActivity.GREEN;
+
     private List<Db.Weight> data;
+    private double[] avg;
     private Double target;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint area = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,35 +37,42 @@ public class ChartView extends View {
     public ChartView(Context ctx) {
         super(ctx);
         float d = getResources().getDisplayMetrics().density;
-        line.setColor(Color.rgb(11, 122, 85));
-        line.setStrokeWidth(3.5f * d);
+        line.setColor(COLOR);
+        line.setStrokeWidth(2.6f * d);
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
         area.setStyle(Paint.Style.FILL);
-        dot.setColor(Color.rgb(11, 122, 85)); dot.setStyle(Paint.Style.FILL);
+        dot.setStyle(Paint.Style.FILL);
         dotRing.setColor(Color.WHITE); dotRing.setStyle(Paint.Style.FILL);
-        grid.setColor(Color.rgb(232, 238, 235)); grid.setStrokeWidth(1f * d);
-        text.setColor(Color.rgb(112, 126, 119)); text.setTextSize(12f * d);
-        targetPaint.setColor(Color.rgb(194, 106, 42));
-        targetPaint.setStrokeWidth(2f * d);
+        grid.setColor(Color.rgb(229, 229, 234)); grid.setStrokeWidth(Math.max(1f, 0.6f * d));
+        text.setColor(Color.rgb(142, 142, 147)); text.setTextSize(11.5f * d);
+        targetPaint.setColor(TARGET);
+        targetPaint.setStrokeWidth(1.6f * d);
         targetPaint.setStyle(Paint.Style.STROKE);
-        targetPaint.setPathEffect(new DashPathEffect(new float[]{8f * d, 7f * d}, 0));
-        targetText.setColor(Color.rgb(194, 106, 42));
-        targetText.setTextSize(12f * d);
-        targetText.setTypeface(Typeface.DEFAULT_BOLD);
+        targetPaint.setPathEffect(new DashPathEffect(new float[]{6f * d, 5f * d}, 0));
+        targetText.setColor(TARGET);
+        targetText.setTextSize(11.5f * d);
+        targetText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         setMinimumHeight((int) (230 * d));
     }
 
     public void setData(List<Db.Weight> weights, Double targetKg) {
-        data = weights; target = targetKg; invalidate();
+        data = weights; target = targetKg;
+        avg = null;
+        if (weights != null && !weights.isEmpty()) {
+            List<String> ds = new ArrayList<>(); List<Double> ks = new ArrayList<>();
+            for (Db.Weight w : weights) { ds.add(w.date); ks.add(w.kg); }
+            avg = Util.movingAverage(ds, ks, 7);
+        }
+        invalidate();
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         int w = getWidth(), h = getHeight();
         float d = getResources().getDisplayMetrics().density;
-        float padL = 44f * d, padR = 14f * d, padT = 22f * d, padB = 30f * d;
+        float padL = 6f * d, padR = 40f * d, padT = 26f * d, padB = 26f * d;
         if (data == null || data.isEmpty()) {
             String msg = "Nessun peso registrato";
             canvas.drawText(msg, (w - text.measureText(msg)) / 2f, h / 2f, text);
@@ -67,52 +82,76 @@ public class ChartView extends View {
         for (Db.Weight x : data) { min = Math.min(min, x.kg); max = Math.max(max, x.kg); }
         if (target != null) { min = Math.min(min, target); max = Math.max(max, target); }
         double span = Math.max(2.0, max - min);
-        min -= span * 0.18; max += span * 0.18;
+        min -= span * 0.12; max += span * 0.12;
 
+        // griglia orizzontale con etichette a destra (come iOS)
         for (int i = 0; i <= 3; i++) {
             double v = min + (max - min) * i / 3.0;
             float y = (float) (padT + (h - padT - padB) * (1 - i / 3.0));
             canvas.drawLine(padL, y, w - padR, y, grid);
-            String lab = Util.fmt1(v);
-            canvas.drawText(lab, padL - text.measureText(lab) - 8f * d, y + 4f * d, text);
+            canvas.drawText(Util.fmt1(v), w - padR + 6f * d, y + 4f * d, text);
         }
+
+        // legenda
+        float lx = padL;
+        canvas.drawCircle(lx + 4f * d, 10f * d, 3.5f * d, dotLegend());
+        lx += 12f * d;
+        canvas.drawText("pesate", lx, 14f * d, text);
+        lx += text.measureText("pesate") + 14f * d;
+        canvas.drawLine(lx, 10f * d, lx + 14f * d, 10f * d, line);
+        lx += 20f * d;
+        canvas.drawText("media 7 giorni", lx, 14f * d, text);
+
         if (target != null) {
             float y = yFor(target, min, max, h, padT, padB);
             Path tp = new Path();
             tp.moveTo(padL, y); tp.lineTo(w - padR, y);
             canvas.drawPath(tp, targetPaint);
-            String lab = "obiettivo " + Util.fmt1(target);
-            canvas.drawText(lab, w - padR - targetText.measureText(lab), y - 7f * d, targetText);
+            String lab = "Obiettivo " + Util.fmt1(target);
+            canvas.drawText(lab, w - padR - targetText.measureText(lab), y - 6f * d, targetText);
         }
 
         long t0 = Util.parseDate(data.get(0).date).getTime();
         long t1 = Util.parseDate(data.get(data.size() - 1).date).getTime();
-        if (t1 == t0) t1 = t0 + 86400000L;
         int n = data.size();
-        float[] xs = new float[n], ys = new float[n];
+        float[] xs = new float[n], ys = new float[n], ya = new float[n];
         for (int i = 0; i < n; i++) {
-            xs[i] = (float) (padL + (w - padL - padR) * (Util.parseDate(data.get(i).date).getTime() - t0) / (double) (t1 - t0));
+            double frac = t1 == t0 ? (n == 1 ? 0.5 : (double) i / (n - 1))
+                    : (Util.parseDate(data.get(i).date).getTime() - t0) / (double) (t1 - t0);
+            xs[i] = (float) (padL + 8f * d + (w - padL - padR - 16f * d) * frac);
             ys[i] = yFor(data.get(i).kg, min, max, h, padT, padB);
+            ya[i] = yFor(avg != null ? avg[i] : data.get(i).kg, min, max, h, padT, padB);
         }
-        Path path = smoothPath(xs, ys);
         if (n > 1) {
+            Path path = smoothPath(xs, ya);
             Path fill = new Path(path);
             fill.lineTo(xs[n - 1], h - padB);
             fill.lineTo(xs[0], h - padB);
             fill.close();
             area.setShader(new LinearGradient(0, padT, 0, h - padB,
-                    Color.argb(64, 11, 122, 85), Color.argb(0, 11, 122, 85), Shader.TileMode.CLAMP));
+                    Color.argb(46, Color.red(COLOR), Color.green(COLOR), Color.blue(COLOR)),
+                    Color.argb(0, Color.red(COLOR), Color.green(COLOR), Color.blue(COLOR)), Shader.TileMode.CLAMP));
             canvas.drawPath(fill, area);
             canvas.drawPath(path, line);
         }
-        for (int i = 0; i < n; i++) {
-            boolean last = i == n - 1;
-            canvas.drawCircle(xs[i], ys[i], (last ? 7f : 4.5f) * d, dotRing);
-            canvas.drawCircle(xs[i], ys[i], (last ? 5f : 3f) * d, dot);
+        dot.setColor(Color.argb(110, Color.red(COLOR), Color.green(COLOR), Color.blue(COLOR)));
+        for (int i = 0; i < n - 1; i++) canvas.drawCircle(xs[i], ys[i], 3f * d, dot);
+        dot.setColor(COLOR);
+        canvas.drawCircle(xs[n - 1], ys[n - 1], 6.5f * d, dotRing);
+        canvas.drawCircle(xs[n - 1], ys[n - 1], 4.5f * d, dot);
+
+        String first = Util.fmtDate(data.get(0).date);
+        canvas.drawText(first, padL, h - 7f * d, text);
+        if (n > 1) {
+            String last = Util.fmtDate(data.get(n - 1).date);
+            canvas.drawText(last, w - padR - text.measureText(last), h - 7f * d, text);
         }
-        canvas.drawText(Util.fmtDate(data.get(0).date), padL, h - 8f * d, text);
-        String last = Util.fmtDate(data.get(n - 1).date);
-        canvas.drawText(last, w - padR - text.measureText(last), h - 8f * d, text);
+    }
+
+    private Paint dotLegend() {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(Color.argb(110, Color.red(COLOR), Color.green(COLOR), Color.blue(COLOR)));
+        return p;
     }
 
     /** Curva morbida tipo Catmull-Rom convertita in Bézier cubiche. */
