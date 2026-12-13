@@ -1,0 +1,168 @@
+# Percorso Peso — app Android personale
+
+Diario personale in italiano per seguire dieta e terapia settimanale (Wegovy):
+peso, iniezioni, pasti, sintomi/benessere, acqua e consigli IA.
+Nome visualizzato sul telefono: **Percorso Peso**. Pacchetto: `it.alfredo.wegovytracker`.
+Versione attuale: **1.1.0** (versionCode 3), Android 8.0+ (minSdk 26, targetSdk 34).
+
+> ⚕️ È un diario personale: non sostituisce il parere del medico. Dose e terapia
+> vanno seguite secondo le indicazioni del medico; l'app registra soltanto ciò che inserisci.
+
+## Funzioni
+
+- **Home**: peso attuale, variazione dall'inizio e a 7/30 giorni, IMC (se imposti l'altezza),
+  progresso verso l'obiettivo, prossima iniezione con giorni rimanenti e sito suggerito
+  per la rotazione, totali di oggi (kcal, proteine, acqua), pulsanti rapidi.
+- **Peso**: aggiungi/modifica/elimina pesate, grafico a linee, statistiche.
+- **Iniezioni**: data/ora, dose in mg (scorciatoie 0,25 / 0,5 / 1 / 1,7 / 2,4 + valore libero),
+  sito (addome/coscia/braccio, sinistra/destra) con suggerimento di rotazione,
+  lotto e scadenza facoltativi, prossima scadenza a +7 giorni, promemoria settimanale
+  (giorno e ora impostabili, notifica).
+- **Pasti**: colazione/pranzo/cena/spuntino, descrizione, kcal, proteine, carboidrati e
+  grassi facoltativi, sazietà e nausea 0–5, totali giornalieri, storico per giorno.
+- **Sintomi e benessere**: una riga al giorno (nausea, vomito, reflusso, stipsi, diarrea,
+  fame, energia, umore, tutti 0–5) con nota.
+- **Acqua**: +200/+250/+500 ml, quantità personalizzata, obiettivo giornaliero, ultimi 7 giorni.
+- **Consigli IA** (vedi sotto).
+- **Impostazioni**: altezza, peso obiettivo, obiettivi kcal/proteine/acqua, promemoria,
+  repository GitHub per gli aggiornamenti, backup/export/import, versione.
+
+## Consigli IA — due modalità
+
+### 1) Chiedi a Muse (consigliata, nessuna chiave)
+Nella sezione **Consigli IA** l'app prepara un riepilogo strutturato degli ultimi
+7 o 30 giorni (peso e andamento, iniezioni/dose, pasti con kcal e proteine medie,
+acqua, sintomi) più la tua domanda libera. Controlli l'anteprima (modificabile),
+poi **Copia** o **Condividi** il testo nella chat con Muse per ricevere consigli
+personalizzati. Muse in chat è separato dall'app: l'app non può incorporare
+direttamente quella conversazione, per questo si passa dal copia/condividi.
+⚠️ Condividendo il riepilogo invii dati sulla tua salute al servizio che scegli:
+controlla sempre l'anteprima prima di inviare.
+
+### 2) IA integrata via API (opzionale)
+Se hai una chiave di un servizio compatibile OpenAI, puoi inserirla nella stessa
+sezione (endpoint base URL, modello, chiave API) e chiedere il consiglio senza
+uscire dall'app. Nessuna chiave è inclusa nell'app: la inserisci tu, resta
+salvata solo sul telefono (preferenze private dell'app) e le chiamate possono
+avere un costo secondo il tuo piano con quel servizio; i dati del riepilogo
+vengono inviati a quel servizio. Il prompt di sistema chiede consigli generali
+su alimentazione/abitudini, nessuna diagnosi, nessuna modifica di dose/farmaco,
+e rimanda al medico per sintomi e dose.
+
+## Privacy
+
+Tutti i dati sono **solo sul telefono** (database SQLite locale): nessun account,
+nessun cloud, nessun tracciamento. La connessione internet serve solo per:
+controllo aggiornamenti su GitHub e, se la configuri tu, la chiamata IA via API.
+Permessi: internet, notifiche (promemoria), installazione aggiornamenti,
+avvio dopo riavvio (per riprogrammare il promemoria).
+Backup: da Impostazioni puoi esportare JSON (completo, reimportabile) e CSV.
+Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
+
+## Changelog
+
+- **v1.1.0** — Adattamento Samsung Galaxy Z Fold7: da chiuso navigazione
+  inferiore flottante a pillola e layout a una colonna; da aperto (≥600dp)
+  navigation rail laterale, Home con grafico affiancato e statistiche su
+  4 colonne, sezioni a due colonne/griglie, dialog centrati max 560dp,
+  transizione apri/chiudi senza perdere sezione e scroll, multi-window.
+  Grafica più sobria stile One UI: palette calma, verde profondo, card
+  squircle 28dp, niente gradienti vistosi.
+
+- **v1.0.1** — Restyling completo: tema chiaro pulito, card bianche arrotondate,
+  header Home con gradiente verde-teal e progresso obiettivo, griglia statistiche
+  (iniezione, acqua, calorie, proteine), navigazione inferiore con pillola di
+  selezione, liste con icone colorate, grafico peso con curva morbida e area
+  sfumata, chip dose selezionabili, nuova icona. Stessi dati e funzioni: aggiornando
+  dalla v1.0.0 i dati registrati restano intatti.
+- **v1.0.0** — Prima versione.
+
+## Installazione dell'APK
+
+1. Copia `PercorsoPeso-v1.1.0.apk` sul telefono (o scaricalo dalla release GitHub).
+2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
+   consentire l'installazione da questa origine (browser/file manager): accetta.
+3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play
+   Protect mostra un avviso del tipo "app non attendibile / sviluppatore sconosciuto".
+   È normale per qualsiasi app distribuita fuori dallo store e non significa che
+   l'app sia dannosa: tocca **Altri dettagli** e poi **Installa comunque** per
+   procedere. L'app è firmata sempre con la stessa chiave personale, quindi gli
+   aggiornamenti successivi vengono riconosciuti come della stessa app.
+4. Apri **Percorso Peso**, imposta altezza/obiettivi in Impostazioni e registra
+   il primo peso e l'ultima iniezione.
+
+## Aggiornamenti da GitHub
+
+Repository: **antafini/percorso-peso** (pubblico, così l'app può controllare
+gli aggiornamenti senza token; con un repository privato il controllo non
+funzionerebbe senza credenziali). Nell'app è già impostato come predefinito
+(owner `antafini`, repo `percorso-peso`, modificabile in Impostazioni).
+
+Come funziona: all'avvio e dal pulsante "Controlla aggiornamenti" l'app chiama
+`https://api.github.com/repos/antafini/percorso-peso/releases/latest`,
+confronta il tag della release (formato **vX.Y.Z**, es. `v1.0.1`) con la
+versione installata e, se è più recente, mostra le note di rilascio e il
+pulsante **Scarica e installa**: scarica l'asset `.apk` allegato alla release
+e apre l'installer di sistema (Android chiede conferma; la prima volta
+potrebbe chiedere di consentire l'installazione da Percorso Peso).
+
+### Pubblicare una nuova versione
+1. Fai push del codice su `antafini/percorso-peso` (branch principale).
+2. Crea e pusha un tag di versione, es.:
+   `git tag v1.0.1 && git push origin v1.0.1`
+3. Il workflow `.github/workflows/release.yml` compila l'APK firmato
+   (versionName dal tag, versionCode calcolato) e pubblica la release con
+   l'APK allegato. In alternativa, crea la release a mano da GitHub
+   (tag `v1.0.1`) e allega l'APK compilato in locale.
+4. Sul telefono, l'app rileverà l'aggiornamento e proporrà l'installazione.
+
+Per la prima release **v1.0.0** puoi allegare direttamente
+`WegovyTracker-v1.0.0.apk` già compilato, oppure farla generare dal workflow
+pushando il tag `v1.0.0` dopo aver configurato i secrets (sotto).
+
+### Secrets GitHub Actions richiesti
+In *Settings → Secrets and variables → Actions* del repository:
+- `KEYSTORE_BASE64` — keystore di release codificato in base64
+  (`base64 -w0 wegovy-tracker-release.keystore`)
+- `KEYSTORE_PASSWORD` — password del keystore
+- `KEY_ALIAS` — alias della chiave (`percorso-peso`)
+- `KEY_PASSWORD` — password della chiave
+
+## Chiave di firma — IMPORTANTE
+
+L'APK è firmato con il keystore in `private/wegovy-tracker-release.keystore`
+(alias `percorso-peso`, RSA 2048, validità 10000 giorni). Le password sono in
+`private/KEYSTORE-INFO.txt` (file privato, **non** incluso nello zip sorgenti
+e da **non** caricare su GitHub).
+- **Fai una copia di backup** di keystore + password in un posto sicuro.
+- Ogni aggiornamento deve essere firmato con **la stessa chiave**: con una
+  chiave diversa Android rifiuta l'aggiornamento e dovresti disinstallare
+  l'app (perdendo i dati senza backup).
+- Impronta SHA-256 del certificato v1.0.0:
+  `c9:09:3b:4b:0d:e3:ae:b3:f4:d6:e4:23:36:2f:62:f3:10:5f:40:80:71:d3:a7:85:58:41:3b:1f:9e:ee:dc:26`
+
+## Compilare in locale
+
+Strumenti usati per questa build (fuori dal progetto, in `~/workspace/tools/`):
+JDK 17 (Temurin) in `tools/jdk17`, Android SDK (platform 34, build-tools 34.0.0)
+in `tools/android-sdk`, Gradle 8.7 in `tools/gradle-8.7`.
+
+Due modi:
+1. **Gradle** (standard, come in CI):
+   `./gradlew assembleRelease` con `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`,
+   `KEY_ALIAS`, `KEY_PASSWORD` nell'ambiente (oppure un `keystore.properties`
+   locale non versionato con `storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
+   APK in `app/build/outputs/apk/release/`.
+2. **Script manuale** (leggero, usato per la v1.0.0 su questa macchina):
+   `JAVA_HOME=... ANDROID_HOME=... KEYSTORE_PATH=... KEYSTORE_PASSWORD=... ./build-apk.sh`
+   Genera `PercorsoPeso-v<versione>.apk` (variabili `VERSION_NAME`, `VERSION_CODE`, `OUT`).
+
+Test logica pura (confronto versioni, date):
+`javac -d /tmp/utest app/src/main/java/it/alfredo/wegovytracker/Util.java app/src/test/java/it/alfredo/wegovytracker/UtilTest.java && java -cp /tmp/utest it.alfredo.wegovytracker.UtilTest`
+
+## Struttura
+
+- `project/` — sorgenti Android (Java, viste programmatiche, SQLite, nessuna libreria esterna)
+- `WegovyTracker-v1.0.0.apk` — APK firmato pronto da installare
+- `WegovyTracker-source.zip` — sorgenti (senza keystore né password)
+- `private/` — keystore e credenziali (**privato, da backuppare**)
