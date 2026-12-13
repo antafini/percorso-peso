@@ -56,8 +56,9 @@ nessun cloud, nessun tracciamento. Il backup cloud automatico di Android è
 disattivato (`allowBackup="false"`) e la chiave API dell'IA è cifrata con
 l'Android Keystore. La connessione internet serve solo per:
 controllo aggiornamenti su GitHub e, se la configuri tu, la chiamata IA via API.
-Permessi: internet, notifiche (promemoria), installazione aggiornamenti,
-avvio dopo riavvio (per riprogrammare il promemoria).
+Permessi: internet, notifiche (promemoria), avvio dopo riavvio (per
+riprogrammare il promemoria). L'app non chiede il permesso di installare
+altre app: gli aggiornamenti si scaricano dal browser.
 Backup: da Impostazioni puoi esportare JSON (completo, reimportabile) e CSV.
 Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
@@ -68,8 +69,11 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
   restano solo sul telefono), solo endpoint https per l'IA, date con java.time
   (thread-safe, parsing rigoroso), import backup con conferma, validazione
   preventiva e copia di sicurezza automatica ripristinabile, nessun crash
-  modificando i sintomi su una data già registrata. Workflow GitHub Actions
-  per build e release.
+  modificando i sintomi su una data già registrata. Rimossa l'installazione
+  di APK dall'app (permesso REQUEST_INSTALL_PACKAGES): l'aggiornamento si
+  scarica dal browser. Nuova chiave di firma: dalla v1.1.0 serve
+  esportare il backup, disinstallare, installare e reimportare.
+  Workflow GitHub Actions per build e release.
 
 - **v1.1.0** — Adattamento Samsung Galaxy Z Fold7: da chiuso navigazione
   inferiore flottante a pillola e layout a una colonna; da aperto (≥600dp)
@@ -112,43 +116,43 @@ Come funziona: all'avvio e dal pulsante "Controlla aggiornamenti" l'app chiama
 `https://api.github.com/repos/antafini/percorso-peso/releases/latest`,
 confronta il tag della release (formato **vX.Y.Z**, es. `v1.0.1`) con la
 versione installata e, se è più recente, mostra le note di rilascio e il
-pulsante **Scarica e installa**: scarica l'asset `.apk` allegato alla release
-e apre l'installer di sistema (Android chiede conferma; la prima volta
-potrebbe chiedere di consentire l'installazione da Percorso Peso).
+pulsante **Scarica aggiornamento**: apre nel browser l'asset `.apk` allegato
+alla release; al termine del download si apre il file e Android installa
+l'aggiornamento (la prima volta può chiedere di consentire l'installazione
+dal browser).
 
 ### Pubblicare una nuova versione
 1. In `app/build.gradle` aumenta `versionCode` di 1 e imposta `versionName`
    (es. `1.1.2`); aggiungi le note in `.github/release-notes/v1.1.2.md`
    (sono quelle che l'app mostra nel dialog di aggiornamento).
-2. Fai push e crea il tag corrispondente:
-   `git tag v1.1.2 && git push origin v1.1.2`
+2. Su GitHub (anche da telefono): **Releases → Draft a new release**, tag
+   `v1.1.2` ("Create new tag on publish") sul branch con il codice → **Publish release**.
 3. Il workflow `.github/workflows/release.yml` verifica che tag e
    `versionName` coincidano, esegue i test, compila l'APK firmato con la tua
-   chiave (secrets sotto) e pubblica la release con l'APK allegato.
-4. Sul telefono, l'app rileverà l'aggiornamento e proporrà l'installazione.
+   chiave (secrets sotto) e lo allega alla release (3–5 minuti).
+4. Sul telefono, l'app rileverà l'aggiornamento e proporrà il download.
 
 Il workflow `.github/workflows/build.yml` compila (debug) ed esegue i test a ogni push.
 
 ### Secrets GitHub Actions richiesti
 In *Settings → Secrets and variables → Actions* del repository:
 - `KEYSTORE_BASE64` — keystore di release codificato in base64
-  (`base64 -w0 wegovy-tracker-release.keystore`)
 - `KEYSTORE_PASSWORD` — password del keystore
 - `KEY_ALIAS` — alias della chiave (`percorso-peso`)
 - `KEY_PASSWORD` — password della chiave
 
 ## Chiave di firma — IMPORTANTE
 
-L'APK è firmato con il keystore in `private/wegovy-tracker-release.keystore`
-(alias `percorso-peso`, RSA 2048, validità 10000 giorni). Le password sono in
-`private/KEYSTORE-INFO.txt` (file privato, **non** incluso nello zip sorgenti
-e da **non** caricare su GitHub).
-- **Fai una copia di backup** di keystore + password in un posto sicuro.
+Dalla v1.1.1 l'APK è firmato con una **nuova chiave** (keystore PKCS12, alias
+`percorso-peso`, RSA 4096): la chiave della v1.1.0 non era più disponibile.
+Keystore e password stanno solo nei secrets di GitHub e nella copia personale
+del proprietario: **mai** nel repository.
+- **Conserva una copia di backup** di keystore e password in un posto sicuro.
 - Ogni aggiornamento deve essere firmato con **la stessa chiave**: con una
-  chiave diversa Android rifiuta l'aggiornamento e dovresti disinstallare
-  l'app (perdendo i dati senza backup).
-- Impronta SHA-256 del certificato v1.0.0:
-  `c9:09:3b:4b:0d:e3:ae:b3:f4:d6:e4:23:36:2f:62:f3:10:5f:40:80:71:d3:a7:85:58:41:3b:1f:9e:ee:dc:26`
+  chiave diversa Android rifiuta l'aggiornamento e bisogna disinstallare
+  l'app (esporta prima il backup JSON).
+- Impronta SHA-256 del certificato (dalla v1.1.1):
+  `4A:3B:03:20:FD:29:2B:4E:93:1E:05:BB:C9:D1:7E:37:B9:12:CD:A1:59:64:02:D9:CB:53:82:3D:31:18:06:0D`
 
 ## Compilare in locale
 

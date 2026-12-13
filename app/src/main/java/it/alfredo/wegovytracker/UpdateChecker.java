@@ -5,16 +5,12 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.os.Build;
-import android.provider.Settings;
 import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -80,46 +76,27 @@ public class UpdateChecker {
         new AlertDialog.Builder(activity)
                 .setTitle("Aggiornamento disponibile")
                 .setMessage(msg)
-                .setPositiveButton("Scarica e installa", (d, w) -> downloadAndInstall(apkUrl, apkName))
+                .setPositiveButton("Scarica aggiornamento", (d, w) -> openDownload(apkUrl))
                 .setNegativeButton("Più tardi", null)
                 .show();
     }
 
-    private void downloadAndInstall(String apkUrl, String apkName) {
-        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            toast("Consenti l'installazione da questa app, poi riprova l'aggiornamento.");
-            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + activity.getPackageName()));
-            try { activity.startActivity(i); } catch (Exception ignored) { }
+    /**
+     * Apre il download dell'APK nel browser: l'installazione la gestisce Android.
+     * L'app non chiede il permesso di installare pacchetti (REQUEST_INSTALL_PACKAGES),
+     * che è uno dei segnali per cui Play Protect segnala le app come dannose.
+     */
+    private void openDownload(String apkUrl) {
+        if (apkUrl == null || !apkUrl.startsWith("https://github.com/")) {
+            toast("Link di download non valido.");
             return;
         }
-        toast("Download dell'aggiornamento…");
-        new Thread(() -> {
-            try {
-                File dir = new File(activity.getCacheDir(), "updates");
-                if (!dir.exists()) dir.mkdirs();
-                String safe = apkName.replaceAll("[^A-Za-z0-9._-]", "_");
-                File out = new File(dir, safe);
-                HttpURLConnection c = (HttpURLConnection) new URL(apkUrl).openConnection();
-                c.setRequestProperty("User-Agent", "PercorsoPeso-Android");
-                c.setConnectTimeout(20000); c.setReadTimeout(60000);
-                c.setInstanceFollowRedirects(true);
-                try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
-                    byte[] buf = new byte[8192]; int n;
-                    while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
-                }
-                ui(() -> {
-                    Uri uri = Uri.parse("content://" + activity.getPackageName() + ".apkprovider/" + safe);
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(uri, "application/vnd.android.package-archive");
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { activity.startActivity(i); }
-                    catch (Exception e) { toast("Impossibile aprire l'installer: " + e.getMessage()); }
-                });
-            } catch (Exception e) {
-                ui(() -> toast("Download non riuscito: verifica la connessione e riprova."));
-            }
-        }).start();
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)));
+            toast("Al termine del download apri il file APK per installare l'aggiornamento.");
+        } catch (Exception e) {
+            toast("Nessun browser disponibile per scaricare l'aggiornamento.");
+        }
     }
 
     static String readAll(InputStream in) throws Exception {

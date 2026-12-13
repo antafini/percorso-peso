@@ -1,11 +1,16 @@
 name: Release APK
 
-# Si avvia quando si pusha un tag vX.Y.Z: compila l'APK firmato con la chiave
-# personale (secrets) e pubblica la release con l'APK allegato.
+# Si avvia quando pubblichi una release su GitHub (anche dal sito, da telefono:
+# Releases -> Draft a new release -> tag vX.Y.Z -> Publish). Compila l'APK firmato
+# con la chiave personale (secrets) e lo allega alla release.
 # L'app controlla releases/latest e propone l'aggiornamento.
 on:
-  push:
-    tags: ["v*.*.*"]
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -71,9 +76,10 @@ jobs:
           NOTES=".github/release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Percorso Peso ${GITHUB_REF_NAME}" > notes.md; fi
 
-      - name: Pubblica release
+      - name: Allega APK alla release
         uses: softprops/action-gh-release@v2
         with:
-          name: Percorso Peso ${{ github.ref_name }}
+          tag_name: ${{ github.event.release.tag_name }}
+          name: Percorso Peso ${{ github.event.release.tag_name }}
           body_path: notes.md
           files: ${{ env.APK }}
