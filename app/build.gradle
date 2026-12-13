@@ -8,8 +8,8 @@ android {
         applicationId "it.alfredo.wegovytracker"
         minSdk 26
         targetSdk 34
-        // Il workflow di release verifica che il tag Git (vX.Y.Z) coincida con versionName.
-        // Ad ogni release aumentare versionCode di 1.
+        // Cambiando versionName (e aumentando versionCode di 1) e facendo push, il
+        // workflow di release crea da solo la release vX.Y.Z con l'APK firmato.
         versionCode 5
         versionName "1.2.0"
     }

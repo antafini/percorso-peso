@@ -1,15 +1,20 @@
 name: Release APK
 
-# Si avvia quando pubblichi una release su GitHub (anche dal sito, da telefono:
-# Releases -> Draft a new release -> tag vX.Y.Z -> Publish). Compila l'APK firmato
-# con la chiave personale (secrets) e lo allega alla release.
+# Due modi di avviarla:
+# 1) automatico: un push che cambia versionName in app/build.gradle crea da solo
+#    la release vX.Y.Z (se non esiste gia') con l'APK firmato allegato;
+# 2) manuale: pubblichi una release dal sito (Releases -> Draft a new release).
+# L'APK e' firmato con la chiave personale (secrets).
 # L'app controlla releases/latest e propone l'aggiornamento.
 on:
+  push:
+    branches: [main, master, "claude/**"]
+    paths: [app/build.gradle]
   release:
     types: [published]
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -30,22 +35,40 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Controlla che il tag coincida con versionName
+      - name: Determina il tag e se serve una nuova release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
           NAME=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle)
-          echo "Tag: $TAG  versionName: $NAME"
-          if [ "$TAG" != "$NAME" ]; then
-            echo "::error::Il tag v$TAG non coincide con versionName $NAME in app/build.gradle"
-            exit 1
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            TAG="$EVENT_TAG"
+            if [ "${TAG#v}" != "$NAME" ]; then
+              echo "::error::Il tag $TAG non coincide con versionName $NAME in app/build.gradle"
+              exit 1
+            fi
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            TAG="v$NAME"
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > /dev/null 2>&1; then
+              echo "La release $TAG esiste gia': niente da fare."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "go=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
+          echo "Tag: $TAG  versionName: $NAME"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Test logica (Util)
+        if: steps.tag.outputs.go == 'true'
         run: |
           javac -d /tmp/utest app/src/main/java/it/alfredo/wegovytracker/Util.java app/src/test/java/it/alfredo/wegovytracker/UtilTest.java
           java -cp /tmp/utest it.alfredo.wegovytracker.UtilTest
 
       - name: Prepara keystore
+        if: steps.tag.outputs.go == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -56,6 +79,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
 
       - name: Compila APK firmato
+        if: steps.tag.outputs.go == 'true'
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -64,22 +88,26 @@ jobs:
         run: gradle --no-daemon assembleRelease
 
       - name: Rinomina e verifica firma
+        if: steps.tag.outputs.go == 'true'
         run: |
-          APK="PercorsoPeso-${GITHUB_REF_NAME}.apk"
+          APK="PercorsoPeso-${TAG}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "$APK" | tee signature.txt
           echo "APK=$APK" >> "$GITHUB_ENV"
 
       - name: Note di rilascio
+        if: steps.tag.outputs.go == 'true'
         run: |
-          NOTES=".github/release-notes/${GITHUB_REF_NAME}.md"
-          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Percorso Peso ${GITHUB_REF_NAME}" > notes.md; fi
+          NOTES=".github/release-notes/${TAG}.md"
+          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Percorso Peso ${TAG}" > notes.md; fi
 
       - name: Allega APK alla release
+        if: steps.tag.outputs.go == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name }}
-          name: Percorso Peso ${{ github.event.release.tag_name }}
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Percorso Peso ${{ env.TAG }}
           body_path: notes.md
           files: ${{ env.APK }}

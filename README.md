@@ -137,11 +137,12 @@ dal browser).
 1. In `app/build.gradle` aumenta `versionCode` di 1 e imposta `versionName`
    (es. `1.1.2`); aggiungi le note in `.github/release-notes/v1.1.2.md`
    (sono quelle che l'app mostra nel dialog di aggiornamento).
-2. Su GitHub (anche da telefono): **Releases → Draft a new release**, tag
-   `v1.1.2` ("Create new tag on publish") sul branch con il codice → **Publish release**.
-3. Il workflow `.github/workflows/release.yml` verifica che tag e
-   `versionName` coincidano, esegue i test, compila l'APK firmato con la tua
-   chiave (secrets sotto) e lo allega alla release (3–5 minuti).
+2. Fai commit e push: il workflow `.github/workflows/release.yml` vede che
+   `versionName` è cambiato, esegue i test, compila l'APK firmato con la tua
+   chiave (secrets sotto) e crea da solo la release `v1.1.2` con l'APK
+   allegato (3–5 minuti). Se la release esiste già non fa nulla.
+3. In alternativa puoi crearla a mano dal sito: **Releases → Draft a new
+   release**, tag `v1.1.2` → **Publish release**; il workflow allega l'APK.
 4. Sul telefono, l'app rileverà l'aggiornamento e proporrà il download.
 
 Il workflow `.github/workflows/build.yml` compila (debug) ed esegue i test a ogni push.
@@ -190,7 +191,7 @@ Test logica pura (confronto versioni, date):
 - `app/src/main/java/it/alfredo/wegovytracker/` — sorgenti Java (viste programmatiche,
   SQLite, nessuna libreria esterna)
 - `app/src/test/` — test JVM della logica pura (`UtilTest`)
-- `.github/workflows/` — build a ogni push e release su tag
+- `.github/workflows/` — build a ogni push e release automatica al cambio di versione
 - `.github/release-notes/` — note di rilascio per versione
 - `build-apk.sh` — build manuale senza Gradle
 - Keystore e password **non** sono nel repository: conservali in un posto sicuro.
