@@ -1,0 +1,42 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "it.alfredo.wegovytracker"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "it.alfredo.wegovytracker"
+        minSdk 26
+        targetSdk 34
+        // La CI sovrascrive questi valori dal tag Git (vX.Y.Z).
+        versionCode 3
+        versionName "1.1.0"
+    }
+
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        release {
+            // In locale: variabili d'ambiente oppure keystore.properties (non versionato).
+            // In CI (GitHub Actions): secrets, vedi .github/workflows/release.yml
+            def ksProps = new Properties()
+            def ksFile = rootProject.file("keystore.properties")
+            if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+            storeFile file(System.getenv("KEYSTORE_PATH") ?: ksProps.getProperty("storeFile", "release.keystore"))
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ksProps.getProperty("storePassword", "")
+            keyAlias System.getenv("KEY_ALIAS") ?: ksProps.getProperty("keyAlias", "percorso-peso")
+            keyPassword System.getenv("KEY_PASSWORD") ?: ksProps.getProperty("keyPassword", "")
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
