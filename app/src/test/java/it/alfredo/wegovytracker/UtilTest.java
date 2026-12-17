@@ -84,17 +84,17 @@ public class UtilTest {
             assertTrue(r.ok() && r.model.equals("gemini-flash-latest") && calls.size() == 2 && waits.size() == 1, "503 poi ok");
             assertTrue(waits.get(0) >= 500 && waits.get(0) <= 1000, "primo backoff tra 0,5 e 1 s");
 
-            // 503 sempre sul primo modello: 3 tentativi, poi riserva che risponde
+            // 503 sempre sul primo modello: 4 tentativi, poi riserva che risponde
             calls.clear(); waits.clear();
-            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 200), sl, rnd);
+            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 503, 200), sl, rnd);
             assertTrue(r.ok() && r.model.equals("gemini-flash-lite-latest"), "fallback al modello lite");
-            assertTrue(calls.equals(java.util.Arrays.asList("gemini-flash-latest", "gemini-flash-latest", "gemini-flash-latest", "gemini-flash-lite-latest")), "ordine dei tentativi");
-            assertTrue(waits.size() == 2 && waits.get(1) >= 1000 && waits.get(1) <= 2000, "backoff esponenziale");
+            assertTrue(calls.equals(java.util.Arrays.asList("gemini-flash-latest", "gemini-flash-latest", "gemini-flash-latest", "gemini-flash-latest", "gemini-flash-lite-latest")), "ordine dei tentativi");
+            assertTrue(waits.size() == 3 && waits.get(1) >= 1000 && waits.get(1) <= 2000 && waits.get(2) >= 2000 && waits.get(2) <= 4000, "backoff esponenziale");
 
-            // tutto fallisce: si ferma dopo 3+3 tentativi con l'ultimo codice
+            // tutto fallisce: si ferma dopo 4+4 tentativi con l'ultimo codice
             calls.clear(); waits.clear();
-            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 503, 503, 503, 200), sl, rnd);
-            assertTrue(!r.ok() && r.code == 503 && calls.size() == 6, "si ferma a tentativi esauriti");
+            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 503, 503, 503, 503, 503, 200), sl, rnd);
+            assertTrue(!r.ok() && r.code == 503 && calls.size() == 8, "si ferma a tentativi esauriti");
 
             // 401 non si ripete e non passa alla riserva
             calls.clear(); waits.clear();
@@ -121,8 +121,8 @@ public class UtilTest {
             r = AiRetry.run(chain, fake(calls, "timeout", 200), sl, rnd);
             assertTrue(r.ok() && calls.size() == 2, "timeout ripetuto");
             calls.clear();
-            r = AiRetry.run(chain, fake(calls, "timeout", "timeout", "timeout", "timeout", "timeout", "timeout"), sl, rnd);
-            assertTrue(!r.ok() && r.code == -1 && calls.size() == 6, "rete assente: errore -1");
+            r = AiRetry.run(chain, fake(calls, "timeout", "timeout", "timeout", "timeout", "timeout", "timeout", "timeout", "timeout"), sl, rnd);
+            assertTrue(!r.ok() && r.code == -1 && calls.size() == 8, "rete assente: errore -1");
         } catch (InterruptedException e) { throw new AssertionError(e); }
     }
 

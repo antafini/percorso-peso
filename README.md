@@ -29,19 +29,23 @@ Versione attuale: **1.2.0** (versionCode 5), Android 8.0+ (minSdk 26, targetSdk 
 - **Impostazioni**: tema (automatico/chiaro/scuro), altezza, peso obiettivo, obiettivi kcal/proteine/acqua, promemoria,
   repository GitHub per gli aggiornamenti, backup/export/import, versione.
 
-## Consigli IA — due modalità
+## Consigli IA e calcolo calorie
 
-### 1) Chiedi a Muse (consigliata, nessuna chiave)
-Nella sezione **Consigli IA** l'app prepara un riepilogo strutturato degli ultimi
-7 o 30 giorni (peso e andamento, iniezioni/dose, pasti con kcal e proteine medie,
-acqua, sintomi) più la tua domanda libera. Controlli l'anteprima (modificabile),
-poi **Copia** o **Condividi** il testo nella chat con Muse per ricevere consigli
-personalizzati. Muse in chat è separato dall'app: l'app non può incorporare
-direttamente quella conversazione, per questo si passa dal copia/condividi.
-⚠️ Condividendo il riepilogo invii dati sulla tua salute al servizio che scegli:
-controlla sempre l'anteprima prima di inviare.
+Tutto avviene dentro l'app tramite un servizio IA compatibile OpenAI.
+Il modo più semplice è **Google Gemini**, che ha un piano gratuito: alla prima
+richiesta l'app guida a creare la chiave su aistudio.google.com/apikey e a
+incollarla. Modello predefinito: `gemini-flash-lite-latest` (veloce), con
+`gemini-flash-latest` come riserva. Con il piano gratuito Google può usare i
+testi inviati per migliorare i suoi servizi.
 
-### 2) IA integrata via API (opzionale)
+- **Consigli IA**: l'app invia il riepilogo degli ultimi 7 o 30 giorni (peso e
+  andamento, iniezioni/dose, pasti con kcal e proteine medie, acqua, sintomi) più
+  la tua domanda, e mostra la risposta. I dati inviati si possono vedere e
+  modificare prima dell'invio.
+- **Calcolo calorie**: nel modulo del pasto, "Calcola IA" invia solo la
+  descrizione del pasto.
+
+### Altro servizio (impostazioni avanzate)
 Se hai una chiave di un servizio compatibile OpenAI, puoi inserirla nella stessa
 sezione (endpoint base URL, modello, chiave API) e chiedere il consiglio senza
 uscire dall'app. Nessuna chiave è inclusa nell'app: la inserisci tu, resta
@@ -67,6 +71,10 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.3.3** — Consigli IA direttamente nell'app: tolto il copia/condividi verso
+  Muse; la schermata Consigli IA chiede e mostra la risposta in app (con domande
+  rapide e i dati inviati visibili su richiesta). Impostazioni IA semplificate
+  (Gemini in un tocco, opzioni avanzate nascoste). 4 tentativi per modello.
 - **v1.3.2** — Calcolo IA molto più veloce: con Gemini il modello predefinito
   diventa `gemini-flash-lite-latest` con ragionamento breve (risposta in pochi
   secondi; provato con chiave reale), `gemini-flash-latest` resta come riserva.
@@ -119,7 +127,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.3.2.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.3.3.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

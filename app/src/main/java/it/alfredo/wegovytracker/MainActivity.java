@@ -5,8 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -774,10 +772,10 @@ public class MainActivity extends Activity {
 
         LinearLayout ai = gradientCard(VIOLET, VIOLET);
         ai.addView(whiteLabel("Consigli personalizzati"));
-        TextView aiT = new TextView(this); aiT.setText("Chiedi a Muse");
+        TextView aiT = new TextView(this); aiT.setText("Chiedi un consiglio");
         aiT.setTextSize(20); aiT.setTypeface(BOLD); aiT.setTextColor(TEXT);
         aiT.setPadding(0, dp(4), 0, dp(2)); ai.addView(aiT);
-        ai.addView(whiteBody("Prepara il riepilogo dei tuoi progressi e ricevilo in chat con consigli su misura. Tocca per iniziare."));
+        ai.addView(whiteBody("L'IA legge i tuoi progressi e ti risponde qui nell'app, con consigli su misura. Tocca per iniziare."));
         ai.setOnClickListener(v -> showTab("ia"));
         content.addView(ai);
     }
@@ -1342,7 +1340,7 @@ public class MainActivity extends Activity {
         List<View> menu = new ArrayList<>();
         menu.add(menuItem("🩺", VIOLET, "Sintomi e benessere", "Nausea, energia, umore e altro", "sintomi"));
         menu.add(menuItem("💧", ACCENT2, "Acqua", "Idratazione e obiettivo giornaliero", "acqua"));
-        menu.add(menuItem("🤖", VIOLET, "Consigli IA", "Chiedi a Muse dai tuoi dati", "ia"));
+        menu.add(menuItem("🤖", VIOLET, "Consigli IA", "Consigli su misura dai tuoi dati", "ia"));
         menu.add(menuItem("⚙️", MUTED, "Impostazioni", "Profilo, backup e aggiornamenti", "impostazioni"));
         addGroup(menu);
         LinearLayout c = card();
@@ -1459,92 +1457,122 @@ public class MainActivity extends Activity {
     // ---------- CONSIGLI IA ----------
     void screenIA() {
         content.addView(header("Consigli IA", "Consigli su misura dai tuoi dati"));
-        LinearLayout intro = card();
-        intro.addView(heading("Chiedi a Muse")); intro.addView(caption("Consigliato: nessuna chiave API necessaria."));
-        intro.addView(caption("L'app prepara un riepilogo dei tuoi dati: lo controlli, lo modifichi se vuoi, poi lo copi o lo condividi nella chat con Muse e ricevi consigli personalizzati. Muse in chat è separato da questa app: l'app non può incorporare direttamente quella conversazione."));
-        intro.addView(caption("⚠️ Condividendo il riepilogo invierai dati sulla tua salute al servizio che scegli. Controlla l'anteprima prima di inviare."));
-        content.addView(intro);
 
+        LinearLayout ask = card();
+        ask.addView(heading("Chiedi un consiglio"));
+        ask.addView(caption("L'IA legge il riepilogo dei tuoi dati (peso, iniezioni, pasti, acqua, sintomi) e risponde qui. Consigli generali: per dose, farmaco o sintomi importanti senti sempre il medico."));
         LinearLayout toggle = row();
         Button b7 = aiDays == 7 ? primaryBtn("Ultimi 7 giorni", null) : secondaryBtn("Ultimi 7 giorni", null);
         Button b30 = aiDays == 30 ? primaryBtn("Ultimi 30 giorni", null) : secondaryBtn("Ultimi 30 giorni", null);
         b7.setOnClickListener(v -> { aiDays = 7; showTab("ia"); });
         b30.setOnClickListener(v -> { aiDays = 30; showTab("ia"); });
-        toggle.addView(b7, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams lp7 = new LinearLayout.LayoutParams(0, -2, 1f); lp7.rightMargin = dp(8);
+        toggle.addView(b7, lp7);
         toggle.addView(b30, new LinearLayout.LayoutParams(0, -2, 1f));
-        content.addView(toggle);
+        ask.addView(toggle);
+        EditText question = input("Es. Come posso aumentare le proteine senza nausea?", "",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        ask.addView(label("La tua domanda (facoltativa)")); ask.addView(question);
+        LinearLayout chips = row();
+        String[] sugg = {"Come sto andando?", "Idee per più proteine", "Ho nausea: cosa mangio?"};
+        for (int i = 0; i < sugg.length; i++) {
+            String q = sugg[i];
+            Button c = secondaryBtn(q, v -> question.setText(q));
+            c.setTextSize(13); c.setMinHeight(dp(38)); c.setMinimumHeight(dp(38)); c.setPadding(dp(6), 0, dp(6), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i < sugg.length - 1) lp.rightMargin = dp(6);
+            chips.addView(c, lp);
+        }
+        ask.addView(chips);
 
-        EditText question = input("La tua domanda (es. Come posso aumentare le proteine senza nausea?)", "",
+        EditText preview = input("Dati inviati", buildSummary(aiDays, ""),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        content.addView(label("Domanda per Muse")); content.addView(question);
-
-        EditText preview = input("Anteprima del messaggio", buildSummary(aiDays, ""),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        preview.setMinLines(10); preview.setGravity(Gravity.TOP);
-        content.addView(label("Anteprima modificabile")); content.addView(preview);
-
-        content.addView(secondaryBtn("Rigenera anteprima con la domanda", v ->
-                preview.setText(buildSummary(aiDays, question.getText().toString().trim()))));
-        LinearLayout r = row();
-        r.addView(primaryBtn("Copia", v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("Percorso Peso", preview.getText().toString()));
-            toast("Copiato: incollalo nella chat con Muse.");
-        }), new LinearLayout.LayoutParams(0, -2, 1f));
-        r.addView(primaryBtn("Condividi", v -> {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("text/plain");
-            i.putExtra(Intent.EXTRA_TEXT, preview.getText().toString());
-            startActivity(Intent.createChooser(i, "Invia il riepilogo a…"));
-        }), new LinearLayout.LayoutParams(0, -2, 1f));
-        content.addView(r);
-
-        // ---- modalità API opzionale ----
-        LinearLayout api = card();
-        api.addView(heading("IA integrata via API (opzionale)"));
-        api.addView(caption("Se hai una chiave di un servizio compatibile OpenAI, l'app può chiedere il consiglio e calcolare le calorie dei pasti direttamente. Google Gemini ha un piano gratuito: tocca il pulsante qui sotto. La chiave resta solo sul telefono e le chiamate possono avere un costo secondo il tuo piano. Nessuna chiave è inclusa nell'app."));
-        EditText endpoint = input("Endpoint (es. https://api.openai.com/v1)", prefs.getString("aiEndpoint", "https://api.openai.com/v1"), InputType.TYPE_TEXT_VARIATION_URI);
-        api.addView(label("Endpoint base URL")); api.addView(endpoint);
-        EditText model = input("Modello (es. gpt-4o-mini)", prefs.getString("aiModel", ""), InputType.TYPE_CLASS_TEXT);
-        api.addView(label("Modello")); api.addView(model);
-        EditText key = input("Chiave API", SecureStore.get(prefs, "aiKey"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        api.addView(label("Chiave API (salvata solo sul telefono)")); api.addView(key);
-        api.addView(coloredBtn("Usa Google Gemini (gratis)", TEAL, TEAL, v -> {
-            endpoint.setText(GEMINI_ENDPOINT);
-            model.setText(GEMINI_MODEL);
-            new AlertDialog.Builder(this).setTitle("Google Gemini gratis")
-                    .setMessage("1. Apri aistudio.google.com/apikey e accedi con il tuo account Google.\n"
-                            + "2. Tocca \"Create API key\" e copia la chiave.\n"
-                            + "3. Incollala nel campo Chiave API qui sotto e tocca Salva impostazioni IA.\n\n"
-                            + "Il piano gratuito ha un limite di richieste al giorno. Nota: con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi.")
-                    .setPositiveButton("Apri il sito", (d, w) -> {
-                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); }
-                        catch (Exception e) { toast("Apri aistudio.google.com/apikey dal browser."); }
-                    })
-                    .setNegativeButton("OK", null).show();
-        }));
+        preview.setMinLines(8); preview.setGravity(Gravity.TOP);
+        TextView pvLabel = label("Dati inviati all'IA (modificabili)");
+        pvLabel.setVisibility(View.GONE); preview.setVisibility(View.GONE);
         TextView answer = body("");
-        api.addView(secondaryBtn("Salva impostazioni IA", v -> {
+        answer.setTextIsSelectable(true);
+        LinearLayout answerCard = card();
+        answerCard.addView(heading("Risposta"));
+        answerCard.addView(answer);
+        answerCard.setVisibility(View.GONE);
+
+        Button askBtn = primaryBtn("Chiedi consiglio", null);
+        askBtn.setOnClickListener(v -> {
+            Runnable go = () -> {
+                String data = preview.getVisibility() == View.VISIBLE ? preview.getText().toString()
+                        : buildSummary(aiDays, question.getText().toString().trim());
+                if (preview.getVisibility() == View.VISIBLE && !question.getText().toString().trim().isEmpty())
+                    data += "\n\nDomanda: " + question.getText().toString().trim();
+                answerCard.setVisibility(View.VISIBLE);
+                answer.setText("Sto pensando… (può volerci qualche secondo)");
+                askBtn.setEnabled(false);
+                aiChat(prefs.getString("aiEndpoint", ""), prefs.getString("aiModel", ""), SecureStore.get(prefs, "aiKey"),
+                        ADVICE_SYSTEM_PROMPT, data, (text, err) -> {
+                            askBtn.setEnabled(true);
+                            answer.setText(err != null ? err : plainMarkdown(text));
+                        });
+            };
+            if (aiConfigured()) go.run(); else setupGeminiDialog(go);
+        });
+        ask.addView(askBtn);
+        TextView toggleData = caption("Mostra i dati che vengono inviati");
+        toggleData.setTextColor(ACCENT);
+        toggleData.setPadding(0, dp(4), 0, dp(4));
+        toggleData.setOnClickListener(v -> {
+            boolean show = preview.getVisibility() != View.VISIBLE;
+            if (show) preview.setText(buildSummary(aiDays, ""));
+            preview.setVisibility(show ? View.VISIBLE : View.GONE);
+            pvLabel.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggleData.setText(show ? "Nascondi i dati inviati" : "Mostra i dati che vengono inviati");
+        });
+        ask.addView(toggleData);
+        ask.addView(pvLabel); ask.addView(preview);
+        content.addView(ask);
+        content.addView(answerCard);
+
+        // ---- impostazioni IA ----
+        LinearLayout api = card();
+        api.addView(heading("Impostazioni IA"));
+        String curEp = prefs.getString("aiEndpoint", ""), curModel = prefs.getString("aiModel", "");
+        api.addView(caption(aiConfigured()
+                ? "Configurata: " + (AiRetry.isGemini(curEp) ? "Google Gemini" : curEp) + " · " + curModel
+                : "Non ancora configurata. Il modo più semplice è Google Gemini, gratis: tocca il pulsante qui sotto."));
+        api.addView(coloredBtn("Usa Google Gemini (gratis)", TEAL, TEAL, v -> setupGeminiDialog(() -> showTab("ia"))));
+        api.addView(caption("La chiave resta solo sul telefono, cifrata. Con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi."));
+        LinearLayout adv = formLayout();
+        adv.setVisibility(View.GONE);
+        TextView advToggle = caption("Impostazioni avanzate (altro servizio compatibile OpenAI)");
+        advToggle.setTextColor(ACCENT); advToggle.setPadding(0, dp(8), 0, dp(4));
+        advToggle.setOnClickListener(v -> adv.setVisibility(adv.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        api.addView(advToggle);
+        EditText endpoint = input("Endpoint (es. https://api.openai.com/v1)", curEp.isEmpty() ? GEMINI_ENDPOINT : curEp, InputType.TYPE_TEXT_VARIATION_URI);
+        adv.addView(label("Endpoint base URL")); adv.addView(endpoint);
+        EditText model = input("Modello", curModel.isEmpty() ? GEMINI_MODEL : curModel, InputType.TYPE_CLASS_TEXT);
+        adv.addView(label("Modello")); adv.addView(model);
+        EditText key = input("Chiave API", SecureStore.get(prefs, "aiKey"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        adv.addView(label("Chiave API")); adv.addView(key);
+        adv.addView(secondaryBtn("Salva impostazioni IA", v -> {
             String ep = endpoint.getText().toString().trim();
             if (!ep.isEmpty() && !isHttps(ep)) { toast("L'endpoint deve iniziare con https:// (la chiave e i dati viaggerebbero in chiaro)."); return; }
             prefs.edit().putString("aiEndpoint", ep)
                     .putString("aiModel", model.getText().toString().trim()).apply();
             SecureStore.put(prefs, "aiKey", key.getText().toString().trim());
             toast("Impostazioni IA salvate sul telefono (chiave cifrata).");
+            showTab("ia");
         }));
-        api.addView(primaryBtn("Chiedi consiglio in app", v -> {
-            String ep = endpoint.getText().toString().trim();
-            String md = model.getText().toString().trim();
-            String k = key.getText().toString().trim();
-            if (ep.isEmpty() || md.isEmpty() || k.isEmpty()) { toast("Compila endpoint, modello e chiave API."); return; }
-            if (!isHttps(ep)) { toast("L'endpoint deve iniziare con https:// (la chiave e i dati viaggerebbero in chiaro)."); return; }
-            prefs.edit().putString("aiEndpoint", ep).putString("aiModel", md).apply();
-            SecureStore.put(prefs, "aiKey", k);
-            answer.setText("Sto chiedendo il consiglio…");
-            askAiApi(ep, md, k, preview.getText().toString(), answer);
-        }));
-        api.addView(answer);
+        api.addView(adv);
         content.addView(api);
+    }
+
+    /** Toglie il markdown più comune dalle risposte IA (grassetti, titoli, elenchi) per un testo pulito. */
+    static String plainMarkdown(String t) {
+        if (t == null) return "";
+        return t.replaceAll("(?m)^#{1,6}\\s*", "")
+                .replaceAll("\\*\\*(.+?)\\*\\*", "$1")
+                .replaceAll("__(.+?)__", "$1")
+                .replaceAll("(?m)^\\s*[*-]\\s+", "• ")
+                .replaceAll("\n{3,}", "\n\n").trim();
     }
 
     static boolean isHttps(String url) {
@@ -1623,9 +1651,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    void askAiApi(String endpoint, String model, String key, String userText, TextView answer) {
-        aiChat(endpoint, model, key, ADVICE_SYSTEM_PROMPT, userText, (text, err) -> answer.setText(err != null ? err : text));
-    }
 
     boolean aiConfigured() {
         return !prefs.getString("aiEndpoint", "").trim().isEmpty() && !prefs.getString("aiModel", "").trim().isEmpty()
@@ -1633,12 +1658,12 @@ public class MainActivity extends Activity {
     }
 
 
-    /** Riepilogo strutturato degli ultimi N giorni, pronto da inviare a Muse. */
+    /** Riepilogo strutturato degli ultimi N giorni, inviato all'IA insieme alla domanda. */
     String buildSummary(int days, String question) {
         String today = Util.today();
         String from = Util.addDays(today, -(days - 1));
         StringBuilder sb = new StringBuilder();
-        sb.append("Ciao Muse, sto seguendo una dieta e una terapia settimanale con Wegovy prescritta dal medico. ");
+        sb.append("Sto seguendo una dieta e una terapia settimanale con Wegovy prescritta dal medico. ");
         sb.append("Ecco il riepilogo degli ultimi ").append(days).append(" giorni (").append(Util.fmtDate(from)).append(" – ").append(Util.fmtDate(today)).append(") dalla mia app Percorso Peso.\n\n");
 
         List<Db.Weight> weights = db.weights();

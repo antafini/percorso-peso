@@ -21,7 +21,7 @@ final class AiRetry {
     static final String GEMINI_DEFAULT = "gemini-flash-lite-latest";
     /** Riserva se il modello "lite" non risponde: più lento e spesso sovraccarico. */
     static final String GEMINI_SECONDARY = "gemini-flash-latest";
-    static final int ATTEMPTS_PER_MODEL = 3;
+    static final int ATTEMPTS_PER_MODEL = 4;
     static final long MAX_BACKOFF_MS = 8000, MAX_RETRY_AFTER_MS = 20000;
 
     static final class Response {
