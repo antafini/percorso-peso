@@ -321,6 +321,24 @@ final class Foods {
             + "{\"kcal\": numero intero, \"proteine\": grammi, \"carboidrati\": grammi, \"grassi\": grammi, "
             + "\"dettaglio\": \"elenco breve degli alimenti con quantità stimate e kcal di ciascuno\"}";
 
+    static final String AI_PHOTO_PROMPT =
+            "Sei un esperto di nutrizione. Nella foto c'è un pasto: riconosci gli alimenti, stima le porzioni "
+            + "dalle dimensioni visibili (piatto, posate, confezioni) e calcola i valori nutrizionali usando tabelle "
+            + "di composizione degli alimenti italiane. Considera anche le eventuali note dell'utente. "
+            + "Se la foto non mostra cibo, rispondi con kcal 0 e spiegalo nel dettaglio. "
+            + "Rispondi SOLO con un oggetto JSON, senza altro testo, con questo formato: "
+            + "{\"descrizione\": \"nome breve del pasto con quantità stimate\", \"kcal\": numero intero, "
+            + "\"proteine\": grammi, \"carboidrati\": grammi, \"grassi\": grammi, "
+            + "\"dettaglio\": \"elenco breve degli alimenti con quantità stimate e kcal di ciascuno\"}";
+
+    /** Un campo testo della risposta IA (es. "descrizione"), o "" se manca. */
+    static String parseAiString(String text, String key) {
+        if (text == null) return "";
+        Matcher m = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(text);
+        if (!m.find()) return "";
+        return m.group(1).replace("\\n", "\n").replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\").trim();
+    }
+
     /**
      * Legge la risposta dell'IA: {kcal, proteine, carboidrati, grassi}, oppure null se mancano le kcal.
      * Accetta anche nomi inglesi, numeri tra virgolette e testo intorno al JSON.
@@ -337,10 +355,8 @@ final class Foods {
 
     /** Il campo "dettaglio" della risposta IA, o "" se manca. */
     static String parseAiDetail(String text) {
-        if (text == null) return "";
-        Matcher m = Pattern.compile("\"(?:dettaglio|detail|details)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(text);
-        if (!m.find()) return "";
-        return m.group(1).replace("\\n", "\n").replace("\\\"", "\"").replace("\\/", "/").replace("\\\\", "\\").trim();
+        String d = parseAiString(text, "dettaglio");
+        return d.isEmpty() ? parseAiString(text, "detail") : d;
     }
 
     private static Double num(String text, String... keys) {

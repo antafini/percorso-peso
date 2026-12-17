@@ -13,6 +13,8 @@ public class BarsView extends View {
     private float[] values = new float[0];
     private String[] labels = new String[0];
     private float goal;
+    private boolean solid, showValues;
+    private int decimals;
     private final int color;
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -33,13 +35,17 @@ public class BarsView extends View {
     public void setData(float[] v, String[] l, float goal) {
         values = v; labels = l; this.goal = goal; invalidate();
     }
+    /** Tutte le barre a colore pieno (altrimenti piene solo l'ultima e quelle sopra l'obiettivo). */
+    public void setSolid(boolean solid) { this.solid = solid; invalidate(); }
+    /** Mostra il valore sopra ogni barra non vuota, con i decimali indicati. */
+    public void setShowValues(boolean show, int decimals) { this.showValues = show; this.decimals = decimals; invalidate(); }
 
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         int n = values.length;
         if (n == 0) return;
         float d = getResources().getDisplayMetrics().density;
-        float w = getWidth(), h = getHeight(), padB = 22f * d, padT = 8f * d;
+        float w = getWidth(), h = getHeight(), padB = 22f * d, padT = (showValues ? 22f : 8f) * d;
         float max = goal;
         for (float v : values) max = Math.max(max, v);
         if (max <= 0) max = 1;
@@ -48,8 +54,13 @@ public class BarsView extends View {
             float cx = slot * i + slot / 2f;
             float bh = (h - padT - padB) * values[i] / max;
             boolean reached = goal > 0 && values[i] >= goal;
-            bar.setColor(i == n - 1 || reached ? color : Color.argb(90, Color.red(color), Color.green(color), Color.blue(color)));
+            bar.setColor(solid || i == n - 1 || reached ? color : Color.argb(90, Color.red(color), Color.green(color), Color.blue(color)));
             if (bh > 0) c.drawRoundRect(new RectF(cx - bw / 2f, h - padB - Math.max(bh, 4f * d), cx + bw / 2f, h - padB), 5f * d, 5f * d, bar);
+            if (showValues && values[i] > 0) {
+                String t = decimals == 0 ? String.valueOf(Math.round(values[i]))
+                        : String.format(java.util.Locale.ITALY, "%." + decimals + "f", values[i]);
+                c.drawText(t, cx, h - padB - Math.max(bh, 4f * d) - 5f * d, text);
+            }
             c.drawText(labels[i], cx, h - 5f * d, text);
         }
         if (goal > 0) {

@@ -52,6 +52,18 @@ public class UtilTest {
         assertTrue(en != null && en[0] == 420 && en[3] == 12, "risposta IA in inglese");
         assertTrue(Foods.parseAiNutrition("Non so stimare questo pasto.") == null, "risposta IA senza numeri");
         testAiRetry();
+        assertTrue(Foods.parseAiString("{\"descrizione\": \"Pizza margherita\", \"kcal\": 800}", "descrizione").equals("Pizza margherita"), "descrizione IA foto");
+        assertTrue(Foods.parseAiString("{\"kcal\": 800}", "descrizione").isEmpty(), "descrizione IA assente");
+        // nausea per giorno dopo l'iniezione
+        Util.ByInjectionDay bi = Util.byInjectionDay(java.util.Arrays.asList("2026-12-01 09:00", "2026-12-08 09:00"),
+                java.util.Arrays.asList("2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-08", "2026-12-09", "2026-12-16"),
+                java.util.Arrays.asList(5, 1, 4, 2, 1, 2, 3));
+        assertTrue(bi.total == 5 && bi.count[0] == 2 && bi.count[1] == 2 && bi.count[2] == 1, "conteggio per giorno dopo iniezione");
+        assertTrue(bi.avg[0] == 1 && bi.avg[1] == 3 && bi.avg[2] == 2 && bi.peakDay() == 1, "media e picco nausea");
+        assertTrue(Util.byInjectionDay(java.util.Collections.emptyList(), java.util.Arrays.asList("2026-12-01"), java.util.Arrays.asList(3)).peakDay() == -1, "nessuna iniezione");
+        double[] ds = Util.dailySums("2026-12-17", 7, java.util.Arrays.asList("2026-12-17 08:00", "2026-12-17 13:00", "2026-12-11 20:00", "2026-12-10 20:00", "2026-12-18 08:00"),
+                java.util.Arrays.asList(300.0, 500.0, 200.0, 999.0, 999.0));
+        assertTrue(ds[6] == 800 && ds[0] == 200 && ds[1] == 0, "somme giornaliere 7 giorni");
         System.out.println("UtilTest: tutti i test superati");
     }
     /** Trasporto finto: risponde con i codici in coda e registra i modelli chiamati. */

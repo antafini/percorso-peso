@@ -8,6 +8,7 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -182,6 +183,56 @@ public final class Util {
         for (int i = 0; i < Math.min(3, parts.length); i++) {
             try { out[i] = Integer.parseInt(parts[i].replaceAll("[^0-9]", "")); }
             catch (Exception e) { out[i] = 0; }
+        }
+        return out;
+    }
+
+    /** Media di un valore (es. nausea 0-5) per giorno dopo l'iniezione: indice 0 = giorno dell'iniezione ... 6 = sesto giorno dopo. */
+    public static final class ByInjectionDay {
+        public final double[] avg = new double[7];
+        public final int[] count = new int[7];
+        public int total;
+        /** Giorno con la media più alta (-1 se nessun dato). */
+        public int peakDay() {
+            int best = -1;
+            for (int i = 0; i < 7; i++) if (count[i] > 0 && (best < 0 || avg[i] > avg[best])) best = i;
+            return best;
+        }
+    }
+
+    /**
+     * Raggruppa i valori per giorni trascorsi dall'ultima iniezione precedente (o dello stesso giorno).
+     * Le registrazioni senza iniezione precedente o a 7+ giorni di distanza vengono ignorate.
+     */
+    public static ByInjectionDay byInjectionDay(List<String> injectionDates, List<String> dates, List<Integer> values) {
+        ByInjectionDay out = new ByInjectionDay();
+        java.util.TreeSet<LocalDate> inj = new java.util.TreeSet<>();
+        for (String d : injectionDates) { LocalDate ld = localDate(d.length() >= 10 ? d.substring(0, 10) : d); if (ld != null) inj.add(ld); }
+        double[] sum = new double[7];
+        for (int i = 0; i < dates.size(); i++) {
+            LocalDate d = localDate(dates.get(i));
+            if (d == null) continue;
+            LocalDate last = inj.floor(d);
+            if (last == null) continue;
+            long k = java.time.temporal.ChronoUnit.DAYS.between(last, d);
+            if (k < 0 || k > 6) continue;
+            sum[(int) k] += values.get(i); out.count[(int) k]++; out.total++;
+        }
+        for (int k = 0; k < 7; k++) out.avg[k] = out.count[k] > 0 ? sum[k] / out.count[k] : 0;
+        return out;
+    }
+
+    /** Somme giornaliere degli ultimi n giorni fino a "today" incluso (indice n-1 = oggi). */
+    public static double[] dailySums(String today, int n, List<String> dateTimes, List<Double> values) {
+        double[] out = new double[n];
+        LocalDate t = localDate(today);
+        if (t == null) return out;
+        for (int i = 0; i < dateTimes.size(); i++) {
+            String dt = dateTimes.get(i);
+            LocalDate d = localDate(dt.length() >= 10 ? dt.substring(0, 10) : dt);
+            if (d == null) continue;
+            long back = java.time.temporal.ChronoUnit.DAYS.between(d, t);
+            if (back >= 0 && back < n) out[(int) (n - 1 - back)] += values.get(i);
         }
         return out;
     }

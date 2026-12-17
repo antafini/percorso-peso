@@ -71,6 +71,13 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.4.0** — Nuova Home (data e saluto, card peso con mini grafico, anelli di
+  oggi per calorie/proteine/acqua, azioni rapide, conto alla rovescia
+  dell'iniezione). Foto del piatto → calorie con l'IA. Pasti preferiti e
+  "Ripeti adesso". Grafico calorie/proteine degli ultimi 7 giorni. Nausea per
+  giorno dopo l'iniezione. Backup automatico settimanale nel file scelto (anche
+  Google Drive). Riepilogo della domenica in notifica con punto della settimana
+  dell'IA.
 - **v1.3.3** — Consigli IA direttamente nell'app: tolto il copia/condividi verso
   Muse; la schermata Consigli IA chiede e mostra la risposta in app (con domande
   rapide e i dati inviati visibili su richiesta). Impostazioni IA semplificate
@@ -127,7 +134,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.3.3.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.4.0.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

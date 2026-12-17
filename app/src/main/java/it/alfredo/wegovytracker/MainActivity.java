@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.pm.PackageManager;
+import android.content.ClipData;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -112,7 +115,13 @@ public class MainActivity extends Activity {
     String currentTab = "home";
     int aiDays = 7;
 
-    static final int REQ_EXPORT = 101, REQ_IMPORT = 102, REQ_CSV = 103, REQ_NOTIF = 104;
+    static final int REQ_EXPORT = 101, REQ_IMPORT = 102, REQ_CSV = 103, REQ_NOTIF = 104,
+            REQ_PHOTO_CAMERA = 105, REQ_PHOTO_PICK = 106, REQ_AUTOBACKUP = 107;
+    /** Callback del modulo pasto in attesa della foto (fotocamera o galleria). */
+    PhotoCallback pendingPhoto;
+    interface PhotoCallback { void got(String jpegBase64); }
+    /** Aperta dalla notifica della domenica: chiedi subito il punto sulla settimana. */
+    boolean weekReviewPending;
 
     @Override protected void onCreate(Bundle saved) {
         boolean dark = wantsDark();
@@ -126,10 +135,26 @@ public class MainActivity extends Activity {
         if (AiRetry.isGemini(prefs.getString("aiEndpoint", "")) && "gemini-flash-latest".equals(prefs.getString("aiModel", "")))
             prefs.edit().putString("aiModel", GEMINI_MODEL).apply();
         if (saved != null) currentTab = saved.getString("tab", "home");
+        else readLaunchIntent(getIntent());
         buildUI();
         showTab(currentTab);
         ReminderReceiver.schedule(this);
+        WeeklyReceiver.schedule(this);
+        new Thread(() -> WeeklyReceiver.runBackupIfDue(getApplicationContext(), false)).start();
         new UpdateChecker(this).check(false);
+    }
+
+    void readLaunchIntent(Intent i) {
+        if (i == null) return;
+        String tab = i.getStringExtra(WeeklyReceiver.EXTRA_TAB);
+        if (tab != null) currentTab = tab;
+        if (i.getBooleanExtra(WeeklyReceiver.EXTRA_WEEK, false)) weekReviewPending = true;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.getStringExtra(WeeklyReceiver.EXTRA_TAB) != null) { readLaunchIntent(intent); showTab(currentTab); }
     }
 
     /** true sullo schermo interno aperto del Fold (o split screen largo). */
@@ -638,146 +663,244 @@ public class MainActivity extends Activity {
 
     // ---------- HOME ----------
     void screenHome() {
-        content.addView(header("Ciao, Alfredo", "Ecco il tuo percorso di oggi"));
         List<Db.Weight> weights = db.weights();
         List<Db.Injection> injs = db.injections();
         String today = Util.today();
 
-        LinearLayout hero = gradientCard(WEIGHT, WEIGHT);
+        // --- intestazione: data e saluto
+        LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL);
+        TextView dateL = new TextView(this);
+        dateL.setText(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)).toUpperCase(Locale.ITALIAN));
+        dateL.setTextSize(13); dateL.setTypeface(SEMI); dateL.setTextColor(MUTED); dateL.setLetterSpacing(0.04f);
+        dateL.setPadding(dp(4), 0, 0, 0);
+        head.addView(dateL);
+        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        head.addView(title((h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera") + ", Alfredo"));
+        head.setPadding(0, 0, 0, dp(16));
+        content.addView(head);
+
+        // --- card peso con mini grafico
+        LinearLayout hero = card();
+        hero.setPadding(dp(18), dp(16), dp(18), dp(16));
         if (weights.isEmpty()) {
-            hero.addView(whiteLabel("Il tuo percorso"));
-            TextView t = new TextView(this); t.setText("Iniziamo!"); t.setTextSize(34);
-            t.setTypeface(BOLD); t.setTextColor(TEXT);
-            t.setPadding(0, dp(6), 0, dp(4)); hero.addView(t);
-            hero.addView(whiteBody("Registra il primo peso per vedere progressi, grafico e obiettivo."));
+            hero.addView(sectionTitle("scale", WEIGHT, "Peso"));
+            hero.addView(heroNumber("Iniziamo!", 30));
+            hero.addView(caption("Registra il primo peso per vedere progressi, grafico e previsione."));
+            hero.addView(primaryBtn("+ Registra il peso", v -> weightForm(null)));
         } else {
-            Db.Weight last = weights.get(weights.size() - 1);
-            Db.Weight first = weights.get(0);
-            LinearLayout top = row();
-            TextView wl = whiteLabel("Peso attuale");
-            top.addView(wl, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView datePill = new TextView(this);
-            datePill.setText(last.date.equals(today) ? "Oggi" : Util.fmtDateShort(last.date)); datePill.setTextSize(12.5f);
-            datePill.setTypeface(SEMI); datePill.setTextColor(heroTint);
-            datePill.setPadding(dp(12), dp(5), dp(12), dp(5));
-            GradientDrawable pg = new GradientDrawable();
-            pg.setColor(tint(heroTint, 30)); pg.setCornerRadius(dp(999));
-            datePill.setBackground(pg);
-            top.addView(datePill);
-            hero.addView(top);
+            Db.Weight last = weights.get(weights.size() - 1), first = weights.get(0);
+            hero.addView(sectionTitle("scale", WEIGHT, last.date.equals(today) ? "Peso · oggi" : "Peso · " + Util.fmtDateShort(last.date)));
+            LinearLayout top = row(); top.setGravity(Gravity.BOTTOM);
+            LinearLayout left = new LinearLayout(this); left.setOrientation(LinearLayout.VERTICAL);
             TextView bigW = new TextView(this);
-            bigW.setText(Util.fmt1(last.kg) + " kg"); bigW.setTextSize(44);
-            bigW.setTypeface(BOLD); bigW.setTextColor(TEXT);
-            bigW.setPadding(0, dp(4), 0, dp(2));
-            hero.addView(bigW);
-            double diff = last.kg - first.kg;
+            bigW.setText(Util.fmt1(last.kg)); bigW.setTextSize(46); bigW.setTypeface(BOLD); bigW.setTextColor(TEXT);
+            LinearLayout num = row(); num.setGravity(Gravity.BOTTOM);
+            num.addView(bigW);
+            TextView unit = new TextView(this); unit.setText(" kg"); unit.setTextSize(20); unit.setTypeface(SEMI);
+            unit.setTextColor(MUTED); unit.setPadding(0, 0, 0, dp(8));
+            num.addView(unit);
+            left.addView(num);
+            String ch7 = changeSince(weights, 7);
+            left.addView(pill(ch7.equals("—") ? "Dall'inizio " + Util.fmtSigned1(last.kg - first.kg) + " kg" : ch7 + " in 7 giorni",
+                    (ch7.startsWith("-") || (ch7.equals("—") && last.kg < first.kg)) ? GREEN : MUTED));
+            top.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
+            List<Db.Weight> recent = new ArrayList<>();
+            String from30 = Util.addDays(last.date, -30);
+            for (Db.Weight w : weights) if (w.date.compareTo(from30) >= 0) recent.add(w);
+            if (recent.size() >= 2) {
+                SparkView sp = new SparkView(this, WEIGHT);
+                float[] vals = new float[recent.size()];
+                for (int i = 0; i < vals.length; i++) vals[i] = (float) recent.get(i).kg;
+                sp.setValues(vals);
+                top.addView(sp, new LinearLayout.LayoutParams(dp(140), dp(70)));
+            }
+            hero.addView(top);
+            double target = prefDouble("targetKg", 0);
             double height = prefDouble("heightCm", 0);
             List<String[]> mini = new ArrayList<>();
-            mini.add(new String[]{"Dall'inizio", Util.fmtSigned1(diff) + " kg"});
-            mini.add(new String[]{"7 giorni", changeSince(weights, 7)});
+            mini.add(new String[]{"Dall'inizio", Util.fmtSigned1(last.kg - first.kg) + " kg"});
             mini.add(new String[]{"30 giorni", changeSince(weights, 30)});
             if (height > 0) mini.add(new String[]{"IMC", Util.fmt1(last.kg / Math.pow(height / 100.0, 2))});
             hero.addView(miniStats(mini));
-            double target = prefDouble("targetKg", 0);
             if (target > 0) {
-                double total = first.kg - target;
-                double done = first.kg - last.kg;
+                double total = first.kg - target, done = first.kg - last.kg;
                 int pct = total > 0 ? (int) Math.max(0, Math.min(100, Math.round(done / total * 100))) : 100;
-                hero.addView(progressTrack(pct, heroTint, CARD2));
-                hero.addView(whiteBody("Obiettivo " + Util.fmt1(target) + " kg — " + pct + "% raggiunto, mancano " + Util.fmt1(Math.max(0, last.kg - target)) + " kg"));
+                LinearLayout gl = row(); gl.setPadding(0, dp(12), 0, dp(4));
+                TextView gt = caption("Obiettivo " + Util.fmt1(target) + " kg"); gt.setTextSize(13);
+                gl.addView(gt, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView gp = caption(pct + "% · mancano " + Util.fmt1(Math.max(0, last.kg - target)) + " kg"); gp.setTextSize(13);
+                gl.addView(gp);
+                hero.addView(gl);
+                hero.addView(progressTrack(pct, WEIGHT, CARD2));
             }
             Util.Trend tr = weightTrend(weights);
             if (tr != null) {
-                TextView tt = whiteBody("Tendenza " + fmtKgWeek(tr.kgPerWeek) + (tr.status == Util.Trend.FORECAST ? "  •  obiettivo previsto " + Util.fmtDate(tr.targetDate) : ""));
-                tt.setTextColor(TEXT); tt.setPadding(0, dp(6), 0, 0);
+                TextView tt = caption("Tendenza " + fmtKgWeek(tr.kgPerWeek)
+                        + (tr.status == Util.Trend.FORECAST ? " · obiettivo previsto " + Util.fmtDate(tr.targetDate) : ""));
+                tt.setTextSize(13.5f); tt.setPadding(0, dp(6), 0, 0);
                 hero.addView(tt);
             }
-        }
-        if (expanded() && !weights.isEmpty()) {
-            LinearLayout chartCard = card();
-            chartCard.addView(label("Andamento peso"));
-            ChartView mini = new ChartView(this);
-            double tg = prefDouble("targetKg", 0);
-            mini.setData(weights, tg > 0 ? tg : null);
-            chartCard.addView(mini);
-            addTwoCol(hero, chartCard, 1.15f);
-        } else {
-            content.addView(hero);
+            hero.setOnClickListener(v -> showTab("peso"));
         }
 
-        // griglia statistiche: 4 colonne da aperto, 2x2 da chiuso
-        String injValue = "—", injSub = "Nessuna iniezione registrata";
-        if (!injs.isEmpty()) {
-            Db.Injection last = injs.get(injs.size() - 1);
-            String due = Util.addDays(last.datetime.substring(0, 10), 7);
-            long days = Util.daysBetween(today, due);
-            injValue = Util.fmtDateShort(due);
-            injSub = (days > 1 ? "Tra " + days + " giorni" : days == 1 ? "Domani" : days == 0 ? "Oggi!" : "In ritardo di " + (-days) + " giorni")
-                    + "\nSito suggerito: " + nextSite(last.site);
-        }
+        // --- anelli di oggi
         int kcal = 0; double protein = 0;
         for (Db.Meal m : db.meals()) if (m.datetime.startsWith(today)) { kcal += m.kcal; protein += m.protein; }
         int water = db.waterOn(today);
         double kcalGoal = prefDouble("kcalGoal", 0), protGoal = prefDouble("proteinGoal", 0), waterGoal = prefDouble("waterGoal", 2000);
-
-        LinearLayout scInj = statCard("💉", WARN, "Prossima iniezione", injValue, injSub, -1);
-        LinearLayout scWater = statCard("💧", ACCENT2, "Acqua oggi", water + " ml",
-                "Obiettivo " + (int) waterGoal + " ml",
-                (int) Math.min(100, waterGoal > 0 ? water * 100 / waterGoal : 0));
-        LinearLayout scKcal = statCard("🔥", CORAL, "Calorie oggi", kcal + " kcal",
-                kcalGoal > 0 ? "Obiettivo " + (int) kcalGoal + " kcal" : "Nessun obiettivo impostato",
-                kcalGoal > 0 ? (int) Math.min(100, kcal * 100 / kcalGoal) : -1);
-        LinearLayout scProt = statCard("🍗", VIOLET, "Proteine oggi", Util.fmt1(protein) + " g",
-                protGoal > 0 ? "Obiettivo " + (int) protGoal + " g" : "Nessun obiettivo impostato",
-                protGoal > 0 ? (int) Math.min(100, protein * 100 / protGoal) : -1);
-        if (expanded()) {
-            LinearLayout grid = row(); grid.setGravity(Gravity.TOP);
-            LinearLayout[] all = {scInj, scWater, scKcal, scProt};
-            for (int i = 0; i < all.length; i++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                lp.bottomMargin = dp(14);
-                if (i < all.length - 1) lp.rightMargin = dp(14);
-                grid.addView(all[i], lp);
-            }
-            content.addView(grid);
-        } else {
-            LinearLayout grid1 = row(); grid1.setGravity(Gravity.TOP);
-            ((LinearLayout.LayoutParams) scInj.getLayoutParams()).rightMargin = dp(12);
-            grid1.addView(scInj); grid1.addView(scWater);
-            content.addView(grid1);
-            LinearLayout grid2 = row(); grid2.setGravity(Gravity.TOP);
-            ((LinearLayout.LayoutParams) scKcal.getLayoutParams()).rightMargin = dp(12);
-            grid2.addView(scKcal); grid2.addView(scProt);
-            content.addView(grid2);
+        LinearLayout rings = card();
+        rings.setPadding(dp(18), dp(16), dp(18), dp(16));
+        rings.addView(sectionTitle("target", CORAL, "Oggi"));
+        LinearLayout rr = row();
+        RingView rv = new RingView(this);
+        rv.setData(new float[]{kcalGoal > 0 ? (float) (kcal / kcalGoal) : 0, protGoal > 0 ? (float) (protein / protGoal) : 0,
+                waterGoal > 0 ? (float) (water / waterGoal) : 0}, new int[]{CORAL, VIOLET, ACCENT2});
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(118), dp(118));
+        rlp.rightMargin = dp(18);
+        rr.addView(rv, rlp);
+        LinearLayout legend = new LinearLayout(this); legend.setOrientation(LinearLayout.VERTICAL);
+        legend.addView(ringLegend(CORAL, "Calorie", kcal + "", kcalGoal > 0 ? "/" + (int) kcalGoal + " kcal" : " kcal", v -> showTab("pasti")));
+        legend.addView(ringLegend(VIOLET, "Proteine", fmtNum(protein), protGoal > 0 ? "/" + (int) protGoal + " g" : " g", v -> showTab("pasti")));
+        legend.addView(ringLegend(ACCENT2, "Acqua", fmtNum(water / 1000.0), "/" + fmtNum(waterGoal / 1000.0) + " L", v -> showTab("acqua")));
+        rr.addView(legend, new LinearLayout.LayoutParams(0, -2, 1f));
+        rings.addView(rr);
+        if (kcalGoal <= 0 || protGoal <= 0) {
+            TextView hint = caption("Imposta gli obiettivi di calorie e proteine nelle Impostazioni per riempire gli anelli.");
+            hint.setTextSize(13); hint.setPadding(0, dp(10), 0, 0);
+            rings.addView(hint);
         }
 
+        if (expanded()) addTwoCol(hero, rings, 1.1f);
+        else { content.addView(hero); content.addView(rings); }
+
+        // --- azioni rapide
         LinearLayout quick = row();
-        Button q1 = primaryBtn("+ Peso", v -> weightForm(null));
-        Button q2 = coloredBtn("+ Iniezione", WARN, CORAL, v -> injectionForm(null));
-        Button q3 = secondaryBtn("+ Pasto", v -> mealForm(null));
-        for (Button b : new Button[]{q1, q2, q3}) b.setTextSize(15);
-        ((LinearLayout.LayoutParams) q1.getLayoutParams()).rightMargin = dp(8);
-        ((LinearLayout.LayoutParams) q2.getLayoutParams()).rightMargin = dp(8);
-        quick.addView(q1, new LinearLayout.LayoutParams(0, -2, 1f));
-        quick.addView(q2, new LinearLayout.LayoutParams(0, -2, 1f));
-        quick.addView(q3, new LinearLayout.LayoutParams(0, -2, 1f));
-        ((LinearLayout.LayoutParams) q1.getLayoutParams()).rightMargin = dp(8);
-        ((LinearLayout.LayoutParams) q2.getLayoutParams()).rightMargin = dp(8);
-        content.addView(quick);
+        quick.setGravity(Gravity.TOP);
+        quick.addView(quickAction("scale", WEIGHT, "Peso", v -> weightForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
+        quick.addView(quickAction("meal", CORAL, "Pasto", v -> mealForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
+        quick.addView(quickAction("drop", ACCENT2, "+250 ml", v -> { db.addWater(today, 250); toast("+250 ml di acqua"); showTab("home"); }), new LinearLayout.LayoutParams(0, -2, 1f));
+        quick.addView(quickAction("syringe", WARN, "Iniezione", v -> injectionForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
+        qlp.topMargin = dp(2); qlp.bottomMargin = dp(18);
+        content.addView(quick, qlp);
 
-        LinearLayout waterRow = row();
-        Button w1 = secondaryBtn("+250 ml di acqua", v -> { db.addWater(today, 250); showTab("home"); });
-        waterRow.addView(w1, new LinearLayout.LayoutParams(0, -2, 1f));
-        content.addView(waterRow);
+        // --- prossima iniezione
+        LinearLayout inj = card();
+        inj.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout ir = row();
+        if (injs.isEmpty()) {
+            LinearLayout txt = new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL);
+            txt.addView(sectionTitle("syringe", WARN, "Iniezione"));
+            txt.addView(caption("Registra la prima iniezione: l'app calcola la prossima data e il sito da usare."));
+            ir.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
+        } else {
+            Db.Injection last = injs.get(injs.size() - 1);
+            String due = Util.addDays(last.datetime.substring(0, 10), 7);
+            long days = Util.daysBetween(today, due);
+            LinearLayout badge = new LinearLayout(this); badge.setOrientation(LinearLayout.VERTICAL);
+            badge.setGravity(Gravity.CENTER);
+            GradientDrawable bg = new GradientDrawable(); bg.setColor(tint(days <= 0 ? CORAL : WARN, 34)); bg.setCornerRadius(dp(16));
+            badge.setBackground(bg);
+            TextView bn = new TextView(this); bn.setText(days <= 0 ? "!" : String.valueOf(days)); bn.setTextSize(28);
+            bn.setTypeface(BOLD); bn.setTextColor(darker(days <= 0 ? CORAL : WARN)); bn.setGravity(Gravity.CENTER);
+            TextView bl = new TextView(this); bl.setText(days <= 0 ? "oggi" : days == 1 ? "giorno" : "giorni"); bl.setTextSize(12);
+            bl.setTextColor(darker(days <= 0 ? CORAL : WARN)); bl.setGravity(Gravity.CENTER);
+            badge.addView(bn); badge.addView(bl);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(68), dp(68));
+            blp.rightMargin = dp(14);
+            ir.addView(badge, blp);
+            LinearLayout txt = new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL);
+            TextView it = body(days < 0 ? "Iniezione in ritardo di " + (-days) + (days == -1 ? " giorno" : " giorni")
+                    : days == 0 ? "Oggi è il giorno dell'iniezione" : "Prossima iniezione");
+            it.setTypeface(SEMI); it.setPadding(0, 0, 0, 0);
+            txt.addView(it);
+            txt.addView(caption(Util.fmtDateShort(due) + " · sito: " + nextSite(last.site)));
+            txt.addView(caption("Ultima dose " + Util.fmtDose(last.dose) + " mg"));
+            ir.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (days <= 0) {
+                Button reg = coloredBtn("Registra", CORAL, CORAL, v -> injectionForm(null));
+                reg.setTextSize(14); reg.setMinHeight(dp(40)); reg.setMinimumHeight(dp(40));
+                ir.addView(reg, new LinearLayout.LayoutParams(-2, -2));
+            } else {
+                ir.addView(new IconView(this, "chevron", CHEVRON), new LinearLayout.LayoutParams(dp(14), dp(14)));
+            }
+            inj.setOnClickListener(v -> showTab("iniezioni"));
+        }
+        inj.addView(ir);
 
-        LinearLayout ai = gradientCard(VIOLET, VIOLET);
-        ai.addView(whiteLabel("Consigli personalizzati"));
-        TextView aiT = new TextView(this); aiT.setText("Chiedi un consiglio");
-        aiT.setTextSize(20); aiT.setTypeface(BOLD); aiT.setTextColor(TEXT);
-        aiT.setPadding(0, dp(4), 0, dp(2)); ai.addView(aiT);
-        ai.addView(whiteBody("L'IA legge i tuoi progressi e ti risponde qui nell'app, con consigli su misura. Tocca per iniziare."));
+        // --- consiglio IA
+        LinearLayout ai = card();
+        ai.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout ar = row();
+        View aic = iconCircle("🤖", VIOLET);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(44), dp(44)); alp.rightMargin = dp(14);
+        ar.addView(aic, alp);
+        LinearLayout at = new LinearLayout(this); at.setOrientation(LinearLayout.VERTICAL);
+        TextView atT = body("Chiedi un consiglio"); atT.setTypeface(SEMI); atT.setPadding(0, 0, 0, 0);
+        at.addView(atT);
+        at.addView(caption(aiConfigured() ? "L'IA legge i tuoi progressi e ti risponde qui" : "Attiva l'IA gratis con Google Gemini"));
+        ar.addView(at, new LinearLayout.LayoutParams(0, -2, 1f));
+        ar.addView(new IconView(this, "chevron", CHEVRON), new LinearLayout.LayoutParams(dp(14), dp(14)));
+        ai.addView(ar);
         ai.setOnClickListener(v -> showTab("ia"));
-        content.addView(ai);
+
+        if (expanded()) addTwoCol(inj, ai, 1f);
+        else { content.addView(inj); content.addView(ai); }
+    }
+
+    /** Titolo di sezione di una card: icona piccola colorata + testo colorato. */
+    LinearLayout sectionTitle(String icon, int color, String text) {
+        LinearLayout r = row();
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18)); ilp.rightMargin = dp(6);
+        r.addView(new IconView(this, icon, color), ilp);
+        TextView t = new TextView(this); t.setText(text); t.setTextSize(15); t.setTypeface(SEMI); t.setTextColor(color);
+        r.addView(t);
+        r.setPadding(0, 0, 0, dp(6));
+        return r;
+    }
+
+    TextView pill(String text, int color) {
+        TextView t = new TextView(this); t.setText(text); t.setTextSize(13); t.setTypeface(SEMI);
+        t.setTextColor(color == MUTED ? MUTED : darker(color));
+        t.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable g = new GradientDrawable(); g.setColor(tint(color == MUTED ? MUTED : color, 30)); g.setCornerRadius(dp(999));
+        t.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(4);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    LinearLayout ringLegend(int color, String name, String value, String goal, View.OnClickListener l) {
+        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(0, dp(3), 0, dp(3));
+        TextView n = new TextView(this); n.setText(name); n.setTextSize(13); n.setTypeface(SEMI); n.setTextColor(color);
+        r.addView(n);
+        TextView v = new TextView(this);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(value);
+        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, value.length(), 0);
+        int st = sb.length(); sb.append(goal);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(MUTED), st, sb.length(), 0);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), st, sb.length(), 0);
+        v.setText(sb); v.setTextSize(19); v.setTextColor(TEXT);
+        r.addView(v);
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    LinearLayout quickAction(String icon, int color, String label, View.OnClickListener l) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.widget.FrameLayout circle = new android.widget.FrameLayout(this);
+        GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(CARD);
+        circle.setBackground(g);
+        android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER);
+        circle.addView(new IconView(this, icon, color), ip);
+        c.addView(circle, new LinearLayout.LayoutParams(dp(60), dp(60)));
+        TextView t = new TextView(this); t.setText(label); t.setTextSize(13); t.setTextColor(TEXT); t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(6), 0, 0);
+        c.addView(t);
+        c.setOnClickListener(l);
+        c.setClickable(true);
+        return c;
     }
 
     /** Riga di piccole statistiche in colonne (etichetta grigia sopra, valore sotto). */
@@ -1059,6 +1182,8 @@ public class MainActivity extends Activity {
                 + (kcalGoal > 0 ? "   •   Obiettivo: " + (int) kcalGoal + " kcal" : "")));
         content.addView(c);
         content.addView(primaryBtn("+ Aggiungi pasto", v -> mealForm(null)));
+        addFavoritesSection();
+        addWeekNutritionCard(kcalGoal, protGoal);
         // raggruppa per giorno, più recente prima
         Map<String, List<Db.Meal>> byDay = new HashMap<>();
         for (Db.Meal m : db.meals()) byDay.computeIfAbsent(m.datetime.substring(0, 10), k -> new ArrayList<>()).add(m);
@@ -1076,16 +1201,16 @@ public class MainActivity extends Activity {
             for (Db.Meal m : meals) {
                 LinearLayout item = card();
                 String mealIcon = "Colazione".equals(m.type) ? "☕" : "Pranzo".equals(m.type) ? "🥗" : "Cena".equals(m.type) ? "🍽️" : "🍎";
-                String extra = m.datetime.substring(11) + "  •  " + Util.fmt1(m.protein) + " g proteine"
-                        + (m.carbs > 0 ? "  •  Carb " + Util.fmt1(m.carbs) + " g" : "")
-                        + (m.fat > 0 ? "  •  Grassi " + Util.fmt1(m.fat) + " g" : "")
-                        + (m.satiety > 0 ? "  •  Sazietà " + m.satiety + "/5" : "")
-                        + (m.nausea > 0 ? "  •  Nausea " + m.nausea + "/5" : "")
+                String extra = m.datetime.substring(11) + " · P " + fmtNum(m.protein) + " g"
+                        + (m.carbs > 0 ? " · C " + fmtNum(m.carbs) + " g" : "")
+                        + (m.fat > 0 ? " · G " + fmtNum(m.fat) + " g" : "")
+                        + (m.satiety > 0 ? "\nSazietà " + m.satiety + "/5" : "")
+                        + (m.nausea > 0 ? (m.satiety > 0 ? " · " : "\n") + "nausea " + m.nausea + "/5" : "")
                         + (nz(m.note).isEmpty() ? "" : "\n" + m.note);
                 item.addView(listHeader(mealIcon, CORAL,
                         nz(m.type) + (nz(m.descr).isEmpty() ? "" : " — " + m.descr),
                         extra, m.kcal + " kcal"));
-                itemActions(item, () -> mealForm(m), () -> confirmDelete("questo pasto", () -> { db.deleteMeal(m.id); showTab("pasti"); }));
+                mealActions(item, m);
                 mealItems.add(item);
             }
             addGroup(mealItems);
@@ -1116,6 +1241,9 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lpA = new LinearLayout.LayoutParams(0, -2, 1f); lpA.rightMargin = dp(8);
         calcRow.addView(aiBtn, lpA);
         calcRow.addView(tableBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        Button photoBtn = coloredBtn("Foto del piatto", CORAL, CORAL, null);
+        photoBtn.setOnClickListener(v -> estimateMealFromPhoto(descr, nutr, calcInfo, photoBtn));
+        f.addView(photoBtn);
         f.addView(calcRow); f.addView(calcInfo);
 
         f.addView(label("Calorie (kcal)")); f.addView(kcal);
@@ -1128,7 +1256,7 @@ public class MainActivity extends Activity {
         f.addView(sliderField("Nausea dopo il pasto", nausea[0], 5, nausea));
         EditText note = input("Nota (facoltativa)", existing != null ? existing.note : "", InputType.TYPE_CLASS_TEXT);
         f.addView(label("Nota")); f.addView(note);
-        dialogForm(existing != null ? "Modifica pasto" : "Nuovo pasto", f, () -> {
+        dialogForm(existing != null && existing.id > 0 ? "Modifica pasto" : "Nuovo pasto", f, () -> {
             Db.Meal m = existing != null ? existing : new Db.Meal();
             m.datetime = dt[0]; m.type = (String) type.getSelectedItem();
             m.descr = descr.getText().toString().trim();
@@ -1162,6 +1290,234 @@ public class MainActivity extends Activity {
             double val = cur + v[i];
             nutr[i].setText(i == 0 ? String.valueOf(Math.round(val)) : (val > 0 ? fmtNum(val) : ""));
         }
+    }
+
+    // ---------- FOTO DEL PIATTO ----------
+
+    void estimateMealFromPhoto(EditText descr, EditText[] nutr, TextView info, Button btn) {
+        if (!aiConfigured()) { setupGeminiDialog(() -> estimateMealFromPhoto(descr, nutr, info, btn)); return; }
+        pendingPhoto = b64 -> {
+            btn.setEnabled(false); btn.setText("Analizzo la foto…");
+            info.setVisibility(View.VISIBLE); info.setText("Sto riconoscendo il pasto nella foto… (qualche secondo)");
+            String notes = descr.getText().toString().trim();
+            aiChat(prefs.getString("aiEndpoint", ""), prefs.getString("aiModel", ""), SecureStore.get(prefs, "aiKey"),
+                    Foods.AI_PHOTO_PROMPT, notes.isEmpty() ? "Stima il pasto nella foto." : "Stima il pasto nella foto. Note dell'utente: " + notes,
+                    b64, (text, err) -> {
+                        btn.setEnabled(true); btn.setText("Foto del piatto");
+                        if (err != null) { info.setText(err); return; }
+                        double[] v = Foods.parseAiNutrition(text);
+                        String det = Foods.parseAiDetail(text);
+                        if (v == null || v[0] <= 0) {
+                            info.setText(det.isEmpty() ? "Non riesco a riconoscere un pasto nella foto. Riprova con una foto più chiara, dall'alto." : det);
+                            return;
+                        }
+                        setNutrition(nutr, v, false);
+                        String name = Foods.parseAiString(text, "descrizione");
+                        if (notes.isEmpty() && !name.isEmpty()) descr.setText(name);
+                        info.setText("Stima dalla foto: " + Math.round(v[0]) + " kcal" + (det.isEmpty() ? "" : "\n" + det)
+                                + "\nValori indicativi: controllali prima di salvare.");
+                    });
+        };
+        new AlertDialog.Builder(this).setTitle("Foto del piatto")
+                .setItems(new String[]{"Scatta una foto", "Scegli dalla galleria"}, (d, which) -> {
+                    if (which == 0) {
+                        Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, PhotoProvider.URI);
+                        i.setClipData(ClipData.newRawUri("foto", PhotoProvider.URI));
+                        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        PhotoProvider.file(this).delete();
+                        try { startActivityForResult(i, REQ_PHOTO_CAMERA); }
+                        catch (Exception e) { toast("Nessuna app fotocamera disponibile: scegli una foto dalla galleria."); }
+                    } else {
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("image/*");
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        startActivityForResult(Intent.createChooser(i, "Scegli la foto del pasto"), REQ_PHOTO_PICK);
+                    }
+                })
+                .setNegativeButton("Annulla", null).show();
+    }
+
+    /** Legge la foto, la raddrizza (EXIF), la riduce a 1024 px e la codifica in JPEG base64. */
+    String loadPhotoBase64(Uri uri) throws Exception {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, null, o); }
+        if (o.outWidth <= 0) throw new java.io.IOException("immagine non leggibile");
+        int sample = 1;
+        while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 1024) sample *= 2;
+        BitmapFactory.Options o2 = new BitmapFactory.Options();
+        o2.inSampleSize = sample;
+        Bitmap bmp;
+        try (InputStream in = getContentResolver().openInputStream(uri)) { bmp = BitmapFactory.decodeStream(in, null, o2); }
+        if (bmp == null) throw new java.io.IOException("immagine non leggibile");
+        int rot = 0;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            int or = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+            rot = or == 6 ? 90 : or == 3 ? 180 : or == 8 ? 270 : 0;
+        } catch (Exception ignored) { }
+        float scale = Math.min(1f, 1024f / Math.max(bmp.getWidth(), bmp.getHeight()));
+        android.graphics.Matrix mx = new android.graphics.Matrix();
+        mx.postScale(scale, scale);
+        mx.postRotate(rot);
+        Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), mx, true);
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        out.compress(Bitmap.CompressFormat.JPEG, 82, bos);
+        return android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+    }
+
+    void deliverPhoto(Uri uri) {
+        PhotoCallback cb = pendingPhoto;
+        pendingPhoto = null;
+        if (cb == null) { toast("Riapri il pasto e riprova con la foto."); return; }
+        new Thread(() -> {
+            try {
+                String b64 = loadPhotoBase64(uri);
+                runOnUiThread(() -> cb.got(b64));
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Non riesco a leggere la foto. Riprova."));
+            }
+        }).start();
+    }
+
+    // ---------- PREFERITI ----------
+
+    JSONArray favMeals() {
+        try { return new JSONArray(prefs.getString("favMeals", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    Db.Meal mealFromFav(JSONObject o) {
+        Db.Meal m = new Db.Meal();
+        m.datetime = Util.nowDateTime();
+        m.type = o.optString("type", guessMealType()); m.descr = o.optString("descr");
+        m.kcal = o.optInt("kcal"); m.protein = o.optDouble("protein", 0);
+        m.carbs = o.optDouble("carbs", 0); m.fat = o.optDouble("fat", 0); m.satiety = 3;
+        return m;
+    }
+
+    void addFavorite(Db.Meal m) {
+        try {
+            JSONArray a = favMeals(), out = new JSONArray();
+            out.put(new JSONObject().put("type", nz(m.type)).put("descr", nz(m.descr)).put("kcal", m.kcal)
+                    .put("protein", m.protein).put("carbs", m.carbs).put("fat", m.fat));
+            for (int i = 0; i < a.length() && out.length() < 12; i++)
+                if (!a.getJSONObject(i).optString("descr").equals(nz(m.descr))) out.put(a.getJSONObject(i));
+            prefs.edit().putString("favMeals", out.toString()).apply();
+            toast("Aggiunto ai preferiti: lo trovi in cima alla pagina Pasti.");
+        } catch (Exception e) { toast("Non sono riuscito a salvare il preferito."); }
+    }
+
+    void removeFavorite(int index) {
+        JSONArray a = favMeals(), out = new JSONArray();
+        for (int i = 0; i < a.length(); i++) if (i != index) out.put(a.opt(i));
+        prefs.edit().putString("favMeals", out.toString()).apply();
+    }
+
+    void addFavoritesSection() {
+        JSONArray a = favMeals();
+        if (a.length() == 0) return;
+        content.addView(label("Preferiti — tocca per aggiungerlo ora"));
+        List<View> rows = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            int idx = i;
+            LinearLayout item = card();
+            item.addView(listHeader("⭐", WARN, o.optString("descr", o.optString("type")),
+                    o.optString("type") + " · P " + fmtNum(o.optDouble("protein", 0)) + " g", o.optInt("kcal") + " kcal"));
+            item.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(o.optString("descr"))
+                    .setItems(new String[]{"Aggiungi ora", "Aggiungi e modifica", "Togli dai preferiti"}, (d, w) -> {
+                        if (w == 0) { db.saveMeal(mealFromFav(o)); toast("Pasto aggiunto."); showTab("pasti"); }
+                        else if (w == 1) mealForm(mealFromFav(o));
+                        else { removeFavorite(idx); showTab("pasti"); }
+                    }).setNegativeButton("Annulla", null).show());
+            rows.add(item);
+        }
+        addGroup(rows);
+    }
+
+    /** Menu di un pasto: modifica, ripeti ora, preferito, elimina. */
+    void mealActions(View item, Db.Meal m) {
+        item.setClickable(true);
+        View.OnClickListener open = v -> new AlertDialog.Builder(this)
+                .setItems(new String[]{"Modifica", "Ripeti adesso", "Aggiungi ai preferiti", "Elimina"}, (d, which) -> {
+                    if (which == 0) mealForm(m);
+                    else if (which == 1) {
+                        Db.Meal c = new Db.Meal();
+                        c.datetime = Util.nowDateTime(); c.type = guessMealType(); c.descr = m.descr;
+                        c.kcal = m.kcal; c.protein = m.protein; c.carbs = m.carbs; c.fat = m.fat; c.satiety = m.satiety;
+                        db.saveMeal(c); toast("Pasto ripetuto con l'ora di adesso."); showTab("pasti");
+                    } else if (which == 2) { addFavorite(m); showTab("pasti"); }
+                    else confirmDelete("questo pasto", () -> { db.deleteMeal(m.id); showTab("pasti"); });
+                })
+                .setNegativeButton("Annulla", null).show();
+        item.setOnClickListener(open);
+        item.setOnLongClickListener(v -> { open.onClick(v); return true; });
+    }
+
+    // ---------- GRAFICI ----------
+
+    static final String[] DOW = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
+    String[] last7Labels() {
+        String[] l = new String[7];
+        String today = Util.today();
+        for (int i = 0; i < 7; i++) {
+            java.time.LocalDate d = Util.localDate(Util.addDays(today, i - 6));
+            l[i] = i == 6 ? "oggi" : DOW[d.getDayOfWeek().getValue() - 1];
+        }
+        return l;
+    }
+
+    void addWeekNutritionCard(double kcalGoal, double protGoal) {
+        List<String> dts = new ArrayList<>(); List<Double> kc = new ArrayList<>(), pr = new ArrayList<>();
+        for (Db.Meal m : db.meals()) { dts.add(m.datetime); kc.add((double) m.kcal); pr.add(m.protein); }
+        String today = Util.today();
+        double[] k = Util.dailySums(today, 7, dts, kc), p = Util.dailySums(today, 7, dts, pr);
+        int days = 0; double sk = 0, sp = 0;
+        for (int i = 0; i < 7; i++) if (k[i] > 0 || p[i] > 0) { days++; sk += k[i]; sp += p[i]; }
+        if (days == 0) return;
+        LinearLayout c = card();
+        c.addView(heading("Ultimi 7 giorni"));
+        c.addView(caption((days == 1 ? "Nell'unico giorno registrato: " : "Media nei " + days + " giorni registrati: ")
+                + Math.round(sk / days) + " kcal e " + Math.round(sp / days) + " g di proteine al giorno."
+                + (protGoal > 0 ? " Obiettivo proteine: " + (int) protGoal + " g." : "")));
+        String[] labels = last7Labels();
+        c.addView(label("Calorie" + (kcalGoal > 0 ? " — linea: obiettivo " + (int) kcalGoal : "")));
+        BarsView bk = new BarsView(this, CORAL);
+        float[] fk = new float[7]; for (int i = 0; i < 7; i++) fk[i] = (float) k[i];
+        bk.setData(fk, labels, (float) kcalGoal); bk.setSolid(true); bk.setShowValues(true, 0);
+        c.addView(bk, new LinearLayout.LayoutParams(-1, dp(150)));
+        c.addView(label("Proteine (g)" + (protGoal > 0 ? " — linea: obiettivo " + (int) protGoal : "")));
+        BarsView bp = new BarsView(this, VIOLET);
+        float[] fp = new float[7]; for (int i = 0; i < 7; i++) fp[i] = (float) p[i];
+        bp.setData(fp, labels, (float) protGoal); bp.setShowValues(true, 0);
+        c.addView(bp, new LinearLayout.LayoutParams(-1, dp(150)));
+        content.addView(c);
+    }
+
+    void addNauseaByDayCard() {
+        List<String> inj = new ArrayList<>();
+        for (Db.Injection i : db.injections()) inj.add(i.datetime);
+        List<String> dates = new ArrayList<>(); List<Integer> vals = new ArrayList<>();
+        for (Db.Symptom s : db.symptoms()) { dates.add(s.date); vals.add(s.nausea); }
+        Util.ByInjectionDay b = Util.byInjectionDay(inj, dates, vals);
+        LinearLayout c = card();
+        c.addView(heading("Nausea nei giorni dopo l'iniezione"));
+        if (b.total < 5) {
+            c.addView(caption("Quando avrai almeno 5 giorni di sintomi registrati dopo un'iniezione, qui vedrai in quali giorni la nausea è più forte. Utile da mostrare al medico."));
+            content.addView(c);
+            return;
+        }
+        float[] v = new float[7];
+        String[] l = {"inie.", "+1", "+2", "+3", "+4", "+5", "+6"};
+        for (int i = 0; i < 7; i++) v[i] = (float) b.avg[i];
+        BarsView bv = new BarsView(this, VIOLET);
+        bv.setData(v, l, 0); bv.setSolid(true); bv.setShowValues(true, 1);
+        c.addView(bv, new LinearLayout.LayoutParams(-1, dp(150)));
+        int peak = b.peakDay();
+        c.addView(caption("Media della nausea (0–5) per giorno dopo l'iniezione, su " + b.total + " giorni registrati."
+                + (peak >= 0 && b.avg[peak] > 0 ? " Il giorno più difficile di solito è " + (peak == 0 ? "quello dell'iniezione" : peak == 1 ? "il giorno dopo" : peak + " giorni dopo") + "." : "")));
+        content.addView(c);
     }
 
     void estimateMealWithAi(EditText descr, EditText[] nutr, TextView info, Button btn) {
@@ -1361,6 +1717,7 @@ public class MainActivity extends Activity {
     void screenSintomi() {
         content.addView(header("Sintomi e benessere", "Una riga al giorno per capire come stai"));
         content.addView(primaryBtn("+ Registra oggi", v -> symptomForm(null)));
+        addNauseaByDayCard();
         List<Db.Symptom> rev = new ArrayList<>(db.symptoms());
         Collections.reverse(rev);
         List<View> symItems = new ArrayList<>();
@@ -1516,6 +1873,12 @@ public class MainActivity extends Activity {
             if (aiConfigured()) go.run(); else setupGeminiDialog(go);
         });
         ask.addView(askBtn);
+        if (weekReviewPending) {
+            weekReviewPending = false;
+            aiDays = 7;
+            question.setText("Fai il punto sulla mia settimana: cosa è andato bene e su cosa concentrarmi la prossima settimana?");
+            if (aiConfigured()) askBtn.post(askBtn::performClick);
+        }
         TextView toggleData = caption("Mostra i dati che vengono inviati");
         toggleData.setTextColor(ACCENT);
         toggleData.setPadding(0, dp(4), 0, dp(4));
@@ -1590,12 +1953,16 @@ public class MainActivity extends Activity {
      * esauriti i tentativi, si passa al modello di riserva (vedi AiRetry).
      */
     void aiChat(String endpoint, String model, String key, String system, String userText, AiResult cb) {
+        aiChat(endpoint, model, key, system, userText, null, cb);
+    }
+
+    void aiChat(String endpoint, String model, String key, String system, String userText, String imageB64, AiResult cb) {
         if (!isHttps(endpoint)) { cb.done(null, "Endpoint non sicuro: usa un indirizzo https://."); return; }
         String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
         new Thread(() -> {
             try {
                 AiRetry.Result r = AiRetry.run(AiRetry.modelChain(base, model),
-                        m -> aiRequest(base, m, key, system, userText), Thread::sleep, new java.util.Random());
+                        m -> aiRequest(base, m, key, system, userText, imageB64), Thread::sleep, new java.util.Random());
                 // solo modello, codici e decisioni: mai chiave o testo del pasto
                 android.util.Log.i("PercorsoPesoAI", String.join(" | ", r.log));
                 if (!r.ok()) {
@@ -1619,20 +1986,24 @@ public class MainActivity extends Activity {
     }
 
     /** Una singola richiesta HTTP (senza tentativi ripetuti). */
-    static AiRetry.Response aiRequest(String base, String model, String key, String system, String userText) throws java.io.IOException {
+    static AiRetry.Response aiRequest(String base, String model, String key, String system, String userText, String imageB64) throws java.io.IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(base + "/chat/completions").openConnection();
         try {
             c.setInstanceFollowRedirects(false); // niente redirect: la chiave non deve finire altrove
             c.setRequestMethod("POST");
             c.setRequestProperty("Content-Type", "application/json");
             c.setRequestProperty("Authorization", "Bearer " + key);
-            c.setConnectTimeout(15000); c.setReadTimeout(45000);
+            c.setConnectTimeout(15000); c.setReadTimeout(imageB64 != null ? 60000 : 45000);
             c.setDoOutput(true);
             String payload;
             try {
                 JSONArray msgs = new JSONArray();
                 msgs.put(new JSONObject().put("role", "system").put("content", system));
-                msgs.put(new JSONObject().put("role", "user").put("content", userText));
+                if (imageB64 == null) msgs.put(new JSONObject().put("role", "user").put("content", userText));
+                else msgs.put(new JSONObject().put("role", "user").put("content", new JSONArray()
+                        .put(new JSONObject().put("type", "text").put("text", userText))
+                        .put(new JSONObject().put("type", "image_url").put("image_url",
+                                new JSONObject().put("url", "data:image/jpeg;base64," + imageB64)))));
                 JSONObject pl = new JSONObject().put("model", model).put("messages", msgs);
                 // Gemini: ragionamento breve = risposta in pochi secondi invece di decine
                 if (AiRetry.isGemini(base)) pl.put("reasoning_effort", "low");
@@ -1818,6 +2189,16 @@ public class MainActivity extends Activity {
             else ReminderReceiver.cancel(this);
             toast("Promemoria salvato.");
         }));
+        Switch wk = new Switch(this);
+        wk.setText("Riepilogo della settimana (domenica alle 19)");
+        wk.setTextColor(TEXT); wk.setTextSize(17); wk.setMinHeight(dp(52));
+        wk.setChecked(prefs.getBoolean("weeklyOn", true));
+        wk.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("weeklyOn", on).apply();
+            if (on) requestNotificationPermission();
+        });
+        rem.addView(wk);
+        rem.addView(caption("Una notifica con peso, calorie e proteine della settimana; toccandola l'IA fa il punto e ti dà un consiglio."));
         settingCards.add(rem);
 
         LinearLayout gh = card();
@@ -1838,6 +2219,34 @@ public class MainActivity extends Activity {
         LinearLayout backup = card();
         backup.addView(heading("Backup dei dati"));
         backup.addView(caption("I dati sono solo su questo telefono: esporta un backup JSON ogni tanto e conservalo al sicuro."));
+        backup.addView(label("Backup automatico settimanale"));
+        String abUri = prefs.getString("autoBackupUri", ""), abErr = prefs.getString("autoBackupError", "");
+        long abLast = prefs.getLong("autoBackupLast", 0);
+        if (abUri.isEmpty()) {
+            backup.addView(caption("Ogni domenica l'app aggiorna da sola un file di backup dove vuoi tu. Consigliato: scegli Google Drive, così i dati si salvano anche se perdi il telefono."));
+            backup.addView(primaryBtn("Attiva backup automatico", v -> chooseAutoBackupFile()));
+        } else {
+            String when = abLast > 0 ? new java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.ITALIAN).format(new java.util.Date(abLast)) : "mai";
+            TextView st = body(abErr.isEmpty() ? "Attivo. Ultimo backup: " + when : abErr);
+            st.setTextColor(abErr.isEmpty() ? GREEN : RED);
+            backup.addView(st);
+            LinearLayout abRow = row();
+            Button now = secondaryBtn("Fai ora", v -> new Thread(() -> {
+                boolean ok = WeeklyReceiver.runBackupIfDue(getApplicationContext(), true);
+                runOnUiThread(() -> { toast(ok ? "Backup salvato." : "Backup non riuscito: scegli di nuovo il file."); showTab("impostazioni"); });
+            }).start());
+            Button change = secondaryBtn("Cambia file", v -> chooseAutoBackupFile());
+            Button off = coloredBtn("Disattiva", RED, RED, v -> {
+                prefs.edit().remove("autoBackupUri").remove("autoBackupLast").remove("autoBackupError").apply();
+                showTab("impostazioni");
+            });
+            for (Button bb : new Button[]{now, change, off}) { bb.setTextSize(14); }
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1f); l1.rightMargin = dp(6);
+            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, -2, 1f); l2.rightMargin = dp(6);
+            abRow.addView(now, l1); abRow.addView(change, l2); abRow.addView(off, new LinearLayout.LayoutParams(0, -2, 1f));
+            backup.addView(abRow);
+        }
+        backup.addView(label("Backup manuale"));
         backup.addView(secondaryBtn("Esporta backup JSON", v -> createDoc("percorso-peso-backup.json", "application/json", REQ_EXPORT)));
         backup.addView(secondaryBtn("Esporta CSV (peso, iniezioni, pasti)", v -> createDoc("percorso-peso.csv", "text/csv", REQ_CSV)));
         backup.addView(secondaryBtn("Importa backup JSON (sostituisce i dati)", v -> new AlertDialog.Builder(this)
@@ -1897,6 +2306,15 @@ public class MainActivity extends Activity {
         addGrid(settingCards, 2);
     }
 
+    void chooseAutoBackupFile() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE, "percorso-peso-backup-automatico.json");
+        i.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        startActivityForResult(i, REQ_AUTOBACKUP);
+    }
+
     void createDoc(String name, String mime, int req) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1907,7 +2325,32 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req == REQ_PHOTO_CAMERA) {
+            if (result == RESULT_OK && PhotoProvider.file(this).length() > 0) deliverPhoto(PhotoProvider.URI);
+            else pendingPhoto = null;
+            return;
+        }
+        if (req == REQ_PHOTO_PICK) {
+            if (result == RESULT_OK && data != null && data.getData() != null) deliverPhoto(data.getData());
+            else pendingPhoto = null;
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == REQ_AUTOBACKUP) {
+            Uri u = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) { /* alcuni servizi non la offrono: si prova comunque */ }
+            prefs.edit().putString("autoBackupUri", u.toString()).apply();
+            new Thread(() -> {
+                boolean ok = WeeklyReceiver.runBackupIfDue(getApplicationContext(), true);
+                runOnUiThread(() -> {
+                    toast(ok ? "Backup automatico attivo: primo backup fatto." : "Non riesco a scrivere in quel file: scegli un'altra posizione.");
+                    if (currentTab.equals("impostazioni")) showTab("impostazioni");
+                });
+            }).start();
+            return;
+        }
         Uri uri = data.getData();
         new Thread(() -> {
             try {
