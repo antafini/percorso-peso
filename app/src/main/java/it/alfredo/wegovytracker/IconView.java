@@ -35,6 +35,7 @@ public class IconView extends View {
             case "home": case "scale": case "syringe": case "meal": case "more": case "drop":
             case "heart": case "sparkles": case "gear": case "flame": case "bolt": case "calendar":
             case "clock": case "chevron": case "trend": case "plus": case "target":
+            case "moon": case "bell": case "person": case "cloud": case "download":
                 return true;
             default:
                 return false;
@@ -165,6 +166,42 @@ public class IconView extends View {
                 c.drawCircle(12, 12, 8.5f, stroke);
                 c.drawCircle(12, 12, 4.5f, stroke);
                 c.drawCircle(12, 12, 1.4f, fill);
+                break;
+            case "moon":
+                p.addCircle(12, 12, 8, Path.Direction.CW);
+                Path cut = new Path(); cut.addCircle(17, 7.5f, 7, Path.Direction.CW);
+                p.op(cut, Path.Op.DIFFERENCE);
+                c.drawPath(p, fill);
+                break;
+            case "bell":
+                p.moveTo(6, 16.5f);
+                p.lineTo(6, 10.5f);
+                p.arcTo(new RectF(6, 4.5f, 18, 16.5f), 180, 180, false);
+                p.lineTo(18, 16.5f);
+                p.lineTo(19.5f, 18); p.lineTo(4.5f, 18); p.close();
+                c.drawPath(p, stroke);
+                c.drawLine(10.5f, 20.5f, 13.5f, 20.5f, stroke);
+                break;
+            case "person":
+                c.drawCircle(12, 8, 3.8f, stroke);
+                p.moveTo(4.5f, 20.5f);
+                p.cubicTo(4.5f, 15.5f, 8, 13.5f, 12, 13.5f);
+                p.cubicTo(16, 13.5f, 19.5f, 15.5f, 19.5f, 20.5f);
+                c.drawPath(p, stroke);
+                break;
+            case "cloud":
+                p.moveTo(7, 18.5f);
+                p.arcTo(new RectF(2.5f, 10, 11.5f, 19), 90, 180, false);
+                p.arcTo(new RectF(6.5f, 4.5f, 17.5f, 15.5f), 200, 140, false);
+                p.arcTo(new RectF(13, 9.5f, 22, 18.5f), 270, 180, false);
+                p.close();
+                c.drawPath(p, stroke);
+                break;
+            case "download":
+                c.drawLine(12, 3.5f, 12, 15, stroke);
+                p.moveTo(7, 10.5f); p.lineTo(12, 15.5f); p.lineTo(17, 10.5f);
+                p.moveTo(4.5f, 16.5f); p.lineTo(4.5f, 20); p.lineTo(19.5f, 20); p.lineTo(19.5f, 16.5f);
+                c.drawPath(p, stroke);
                 break;
             default:
                 break;

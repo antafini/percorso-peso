@@ -243,7 +243,7 @@ public class MainActivity extends Activity {
         }
         String[][] tabs = {{"home", "home", "Home"}, {"peso", "scale", "Peso"}, {"iniezioni", "syringe", "Iniezioni"}, {"pasti", "meal", "Pasti"}, {"altro", "more", "Altro"}};
         for (String[] t : tabs) {
-            boolean active = t[0].equals(currentTab) || (t[0].equals("altro") && isAltroTab(currentTab));
+            boolean active = t[0].equals(currentTab) || t[0].equals(parentTab(currentTab));
             int col = active ? ACCENT : TAB_INACTIVE;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
@@ -270,7 +270,22 @@ public class MainActivity extends Activity {
             navBar.addView(item, lp);
         }
     }
-    boolean isAltroTab(String t) { return t.equals("sintomi") || t.equals("acqua") || t.equals("ia") || t.equals("impostazioni"); }
+    /** Schermata da cui si arriva a quella interna (per la barra in basso e il tasto Indietro). */
+    static String parentTab(String t) {
+        switch (t) {
+            case "acqua": return "pasti";
+            case "sintomi": case "ia": case "impostazioni": case "backup": return "altro";
+            default: return null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        String parent = parentTab(currentTab);
+        if (parent != null) showTab(parent);
+        else if (!"home".equals(currentTab)) showTab("home");
+        else super.onBackPressed();
+    }
 
     void showTab(String tab) {
         currentTab = tab;
@@ -284,7 +299,8 @@ public class MainActivity extends Activity {
             case "sintomi": screenSintomi(); break;
             case "acqua": screenAcqua(); break;
             case "ia": screenIA(); break;
-            case "impostazioni": screenImpostazioni(); break;
+            case "backup": screenBackup(); break;
+            case "impostazioni": currentTab = "altro"; screenAltro(); break;
             default: screenHome();
         }
         if (scrollView != null) scrollView.scrollTo(0, 0);
@@ -885,17 +901,6 @@ public class MainActivity extends Activity {
         if (expanded()) addTwoCol(hero, rings, 1.1f);
         else { content.addView(hero); content.addView(rings); }
 
-        // --- azioni rapide
-        LinearLayout quick = row();
-        quick.setGravity(Gravity.TOP);
-        quick.addView(quickAction("scale", WEIGHT, "Peso", v -> weightForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
-        quick.addView(quickAction("meal", CORAL, "Pasto", v -> mealForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
-        quick.addView(quickAction("drop", ACCENT2, "+250 ml", v -> { db.addWater(today, 250); toast("+250 ml di acqua"); showTab("home"); }), new LinearLayout.LayoutParams(0, -2, 1f));
-        quick.addView(quickAction("syringe", WARN, "Iniezione", v -> injectionForm(null)), new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
-        qlp.topMargin = dp(2); qlp.bottomMargin = dp(18);
-        content.addView(quick, qlp);
-
         // --- prossima iniezione
         LinearLayout inj = card();
         inj.setPadding(dp(18), dp(16), dp(18), dp(16));
@@ -999,21 +1004,6 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    LinearLayout quickAction(String icon, int color, String label, View.OnClickListener l) {
-        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setGravity(Gravity.CENTER_HORIZONTAL);
-        android.widget.FrameLayout circle = new android.widget.FrameLayout(this);
-        GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(CARD);
-        circle.setBackground(g);
-        android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER);
-        circle.addView(new IconView(this, icon, color), ip);
-        c.addView(circle, new LinearLayout.LayoutParams(dp(60), dp(60)));
-        TextView t = new TextView(this); t.setText(label); t.setTextSize(13); t.setTextColor(TEXT); t.setGravity(Gravity.CENTER);
-        t.setPadding(0, dp(6), 0, 0);
-        c.addView(t);
-        c.setOnClickListener(l);
-        c.setClickable(true);
-        return c;
-    }
 
     /** Riga di piccole statistiche in colonne (etichetta grigia sopra, valore sotto). */
     LinearLayout miniStats(List<String[]> cols) {
@@ -1294,6 +1284,7 @@ public class MainActivity extends Activity {
                 + (kcalGoal > 0 ? "   •   Obiettivo: " + (int) kcalGoal + " kcal" : "")));
         content.addView(c);
         content.addView(primaryBtn("+ Aggiungi pasto", v -> mealForm(null)));
+        addWaterCard();
         addFavoritesSection();
         addWeekNutritionCard(kcalGoal, protGoal);
         // raggruppa per giorno, più recente prima
@@ -1328,6 +1319,42 @@ public class MainActivity extends Activity {
             addGroup(mealItems);
         }
         if (days.isEmpty()) content.addView(body("Nessun pasto registrato."));
+    }
+
+    /** Acqua di oggi dentro Pasti: totale, barra, aggiunta veloce; «Dettagli» apre storico e altre quantità. */
+    void addWaterCard() {
+        String today = Util.today();
+        int total = db.waterOn(today);
+        double goal = prefDouble("waterGoal", 2000);
+        LinearLayout c = card();
+        LinearLayout top = row();
+        top.addView(sectionTitle("drop", ACCENT2, "Acqua · oggi"), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView more = new TextView(this); more.setText("Dettagli"); more.setTextSize(15); more.setTextColor(ACCENT);
+        more.setPadding(dp(8), dp(4), 0, dp(4)); more.setOnClickListener(v -> showTab("acqua"));
+        top.addView(more);
+        c.addView(top);
+        LinearLayout num = row(); num.setGravity(Gravity.BOTTOM);
+        TextView big = new TextView(this); big.setText(fmtNum(total / 1000.0)); big.setTextSize(30); big.setTypeface(BOLD); big.setTextColor(TEXT);
+        TextView of = new TextView(this); of.setText(" / " + fmtNum(goal / 1000.0) + " L" + (goal > 0 && total >= goal ? "  ✓" : ""));
+        of.setTextSize(17); of.setTextColor(MUTED); of.setPadding(0, 0, 0, dp(4));
+        num.addView(big); num.addView(of);
+        c.addView(num);
+        c.addView(progressTrack((int) Math.min(100, goal > 0 ? total * 100 / goal : 0), ACCENT2, CARD2));
+        LinearLayout r = row();
+        int[] amounts = {200, 250, 500};
+        for (int i = 0; i < amounts.length; i++) {
+            int ml = amounts[i];
+            Button b = secondaryBtn("+" + ml + " ml", v -> { db.addWater(today, ml); showTab("pasti"); });
+            b.setTextColor(ACCENT2);
+            GradientDrawable g = new GradientDrawable(); g.setColor(tint(ACCENT2, 30)); g.setCornerRadius(dp(12));
+            b.setBackground(g);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i < amounts.length - 1) blp.rightMargin = dp(8);
+            r.addView(b, blp);
+        }
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2); rlp.topMargin = dp(4);
+        c.addView(r, rlp);
+        content.addView(c);
     }
 
     void mealForm(Db.Meal existing) {
@@ -1804,25 +1831,197 @@ public class MainActivity extends Activity {
 
     // ---------- ALTRO ----------
     void screenAltro() {
-        content.addView(header("Altro", "Benessere, acqua, consigli e impostazioni"));
-        List<View> menu = new ArrayList<>();
-        menu.add(menuItem("🩺", VIOLET, "Sintomi e benessere", "Nausea, energia, umore e altro", "sintomi"));
-        menu.add(menuItem("💧", ACCENT2, "Acqua", "Idratazione e obiettivo giornaliero", "acqua"));
-        menu.add(menuItem("🤖", VIOLET, "Consigli IA", "Consigli su misura dai tuoi dati", "ia"));
-        menu.add(menuItem("⚙️", MUTED, "Impostazioni", "Profilo, backup e aggiornamenti", "impostazioni"));
-        addGroup(menu);
-        LinearLayout c = card();
-        c.addView(heading("Informazioni"));
-        c.addView(body("Forma v" + BuildConfig.VERSION_NAME + " — diario personale, dati solo sul telefono."));
-        c.addView(caption("Questa app non sostituisce il parere del medico. Per dose, sintomi importanti o dubbi sulla terapia, rivolgiti al tuo medico."));
-        content.addView(c);
+        content.addView(header("Altro", "Diario e impostazioni"));
+
+        content.addView(groupLabel("Diario"));
+        List<View> diario = new ArrayList<>();
+        diario.add(settingRow("heart", VIOLET, "Sintomi e benessere", "", v -> showTab("sintomi")));
+        diario.add(settingRow("sparkles", VIOLET, "Consigli IA", "", v -> showTab("ia")));
+        addGroup(diario);
+
+        content.addView(groupLabel("Impostazioni"));
+        List<View> imp = new ArrayList<>();
+        String th = prefs.getString("theme", "auto");
+        imp.add(settingRow("moon", Color.rgb(88, 86, 214), "Aspetto",
+                th.equals("light") ? "Chiaro" : th.equals("dark") ? "Scuro" : "Automatico", v -> themeSheet()));
+        String tk = prefs.getString("targetKg", "");
+        imp.add(settingRow("person", WEIGHT, "Profilo e obiettivi", tk.isEmpty() ? "" : tk.replace('.', ',') + " kg", v -> profileSheet()));
+        imp.add(settingRow("bell", RED, "Promemoria iniezione", reminderSummary(), v -> reminderSheet()));
+        imp.add(settingRow("cloud", ACCENT, "Backup", prefs.getString("autoBackupUri", "").isEmpty() ? "Manuale" : "Automatico", v -> showTab("backup")));
+        imp.add(settingRow("download", GREEN, "Aggiornamenti", BuildConfig.VERSION_NAME, v -> updatesSheet()));
+        addGroup(imp);
+
+        TextView foot = caption("Forma " + BuildConfig.VERSION_NAME + " · i dati restano solo su questo telefono.\n"
+                + "Non sostituisce il parere del medico: per dose e terapia segui le sue indicazioni.");
+        foot.setGravity(Gravity.CENTER); foot.setTextSize(13);
+        foot.setPadding(dp(16), dp(18), dp(16), dp(8));
+        content.addView(foot);
     }
-    LinearLayout menuItem(String emoji, int color, String title, String sub, String tab) {
-        LinearLayout c = card();
-        LinearLayout r = listHeader(emoji, color, title, sub, "›");
-        c.addView(r);
-        c.setOnClickListener(v -> showTab(tab));
-        return c;
+    TextView groupLabel(String s) {
+        TextView t = label(s); t.setPadding(dp(18), dp(10), 0, dp(6)); return t;
+    }
+    /** Riga stile Impostazioni iPhone: icona colorata, titolo, valore in grigio, freccia. */
+    LinearLayout settingRow(String icon, int color, String title, String value, View.OnClickListener l) {
+        LinearLayout r = listHeader(icon, color, title, null, value);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        clp.leftMargin = dp(8);
+        r.addView(new IconView(this, "chevron", CHEVRON), clp);
+        r.setMinimumHeight(dp(52));
+        r.setClickable(true);
+        r.setOnClickListener(l);
+        return r;
+    }
+    /** Riga d'azione centrata o allineata, testo colorato (blu o rosso), per liste raggruppate. */
+    TextView linkRow(String s, int color, View.OnClickListener l) {
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(16.5f); t.setTextColor(color);
+        t.setMinHeight(dp(48)); t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setClickable(true); t.setOnClickListener(l);
+        return t;
+    }
+    String reminderSummary() {
+        if (!prefs.getBoolean("reminderOn", true)) return "Spento";
+        int wd = prefs.getInt("injWeekday", Calendar.MONDAY);
+        String n = WEEKDAYS[0];
+        for (int i = 0; i < 7; i++) if (WEEKDAY_CAL[i] == wd) n = WEEKDAYS[i];
+        return n.substring(0, 3) + " " + String.format(Locale.ROOT, "%02d:%02d", prefs.getInt("injHour", 9), prefs.getInt("injMinute", 0));
+    }
+    Switch switchRow(String text, boolean on) {
+        Switch sw = new Switch(this);
+        sw.setText(text); sw.setTextColor(TEXT); sw.setTextSize(16.5f); sw.setMinHeight(dp(52));
+        sw.setChecked(on);
+        return sw;
+    }
+
+    void themeSheet() {
+        String cur = prefs.getString("theme", "auto");
+        String[] keys = {"auto", "light", "dark"};
+        String[] names = {"Automatico (come il telefono)", "Chiaro", "Scuro"};
+        Runnable[] acts = new Runnable[3];
+        for (int i = 0; i < 3; i++) {
+            final String k = keys[i];
+            if (k.equals(cur)) names[i] = names[i] + "  ✓";
+            acts[i] = () -> { if (!k.equals(prefs.getString("theme", "auto"))) { prefs.edit().putString("theme", k).apply(); recreate(); } };
+        }
+        actionSheet(names, acts, -1);
+    }
+
+    void profileSheet() {
+        LinearLayout f = formLayout();
+        EditText height = numInput("Es. 175", prefs.getString("heightCm", ""));
+        f.addView(label("Altezza (cm) — per l'IMC")); f.addView(height);
+        EditText target = numInput("Es. 85", prefs.getString("targetKg", ""));
+        f.addView(label("Peso obiettivo (kg)")); f.addView(target);
+        EditText kcalGoal = input("Es. 1800", prefs.getString("kcalGoal", ""), InputType.TYPE_CLASS_NUMBER);
+        f.addView(label("Calorie al giorno (kcal)")); f.addView(kcalGoal);
+        EditText protGoal = input("Es. 110", prefs.getString("proteinGoal", ""), InputType.TYPE_CLASS_NUMBER);
+        f.addView(label("Proteine al giorno (g)")); f.addView(protGoal);
+        EditText waterGoal = input("Es. 2000", prefs.getString("waterGoal", "2000"), InputType.TYPE_CLASS_NUMBER);
+        f.addView(label("Acqua al giorno (ml)")); f.addView(waterGoal);
+        sheet("Profilo e obiettivi", f, "Salva", () -> {
+            prefs.edit().putString("heightCm", height.getText().toString().trim())
+                    .putString("targetKg", target.getText().toString().trim())
+                    .putString("kcalGoal", kcalGoal.getText().toString().trim())
+                    .putString("proteinGoal", protGoal.getText().toString().trim())
+                    .putString("waterGoal", waterGoal.getText().toString().trim()).apply();
+            toast("Obiettivi salvati.");
+            showTab("altro");
+        });
+    }
+
+    void reminderSheet() {
+        LinearLayout f = formLayout();
+        Switch sw = switchRow("Promemoria settimanale", prefs.getBoolean("reminderOn", true));
+        f.addView(sw);
+        int curWd = prefs.getInt("injWeekday", Calendar.MONDAY);
+        String curWdName = WEEKDAYS[0];
+        for (int i = 0; i < 7; i++) if (WEEKDAY_CAL[i] == curWd) curWdName = WEEKDAYS[i];
+        Spinner weekday = spinner(WEEKDAYS, curWdName);
+        f.addView(label("Giorno dell'iniezione")); f.addView(weekday);
+        String[] time = {String.format(Locale.ROOT, "%02d:%02d", prefs.getInt("injHour", 9), prefs.getInt("injMinute", 0))};
+        Button timeBtn = secondaryBtn(time[0], null);
+        timeBtn.setOnClickListener(v -> pickTime(time[0], t -> { time[0] = t; timeBtn.setText(t); }));
+        f.addView(label("Ora del promemoria")); f.addView(timeBtn);
+        Switch wk = switchRow("Riepilogo della domenica (ore 19)", prefs.getBoolean("weeklyOn", true));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2); wlp.topMargin = dp(10);
+        f.addView(wk, wlp);
+        TextView wc = caption("Peso, calorie e proteine della settimana; toccando la notifica l'IA fa il punto e ti dà un consiglio.");
+        wc.setTextSize(13); f.addView(wc);
+        sheet("Promemoria", f, "Salva", () -> {
+            String[] p = time[0].split(":");
+            prefs.edit().putBoolean("reminderOn", sw.isChecked())
+                    .putInt("injWeekday", WEEKDAY_CAL[weekday.getSelectedItemPosition()])
+                    .putInt("injHour", Integer.parseInt(p[0])).putInt("injMinute", Integer.parseInt(p[1]))
+                    .putBoolean("weeklyOn", wk.isChecked()).apply();
+            if (sw.isChecked()) ReminderReceiver.schedule(this); else ReminderReceiver.cancel(this);
+            if (sw.isChecked() || wk.isChecked()) requestNotificationPermission();
+            toast("Promemoria salvato.");
+            showTab("altro");
+        });
+    }
+
+    void updatesSheet() {
+        LinearLayout f = formLayout();
+        f.addView(body("Hai la versione " + BuildConfig.VERSION_NAME + "."));
+        TextView c = caption("Quando esce una versione nuova te lo dice l'app: tocchi «Aggiorna», lei la scarica e controlla che sia autentica.");
+        c.setPadding(0, dp(2), 0, dp(8)); f.addView(c);
+        Switch auto = switchRow("Controlla da solo all'apertura", prefs.getBoolean("autoUpdateCheck", true));
+        auto.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("autoUpdateCheck", on).apply());
+        f.addView(auto);
+        android.app.Dialog[] d = new android.app.Dialog[1];
+        f.addView(primaryBtn("Controlla adesso", v -> { if (d[0] != null) d[0].dismiss(); new UpdateChecker(this).check(true); }));
+        d[0] = sheet("Aggiornamenti", f, null, null);
+    }
+
+    // ---------- BACKUP ----------
+    void screenBackup() {
+        content.addView(header("Backup", "I dati sono solo su questo telefono: tienine una copia"));
+
+        content.addView(groupLabel("Automatico, ogni domenica"));
+        List<View> auto = new ArrayList<>();
+        String abUri = prefs.getString("autoBackupUri", ""), abErr = prefs.getString("autoBackupError", "");
+        long abLast = prefs.getLong("autoBackupLast", 0);
+        if (abUri.isEmpty()) {
+            TextView t = caption("L'app aggiorna da sola un file di backup dove vuoi tu. Consigliato: Google Drive, così i dati si salvano anche se perdi il telefono.");
+            auto.add(t);
+            auto.add(linkRow("Attiva backup automatico", ACCENT, v -> chooseAutoBackupFile()));
+        } else {
+            String when = abLast > 0 ? new java.text.SimpleDateFormat("EEE d MMM, HH:mm", Locale.ITALIAN).format(new java.util.Date(abLast)) : "mai";
+            TextView st = body(abErr.isEmpty() ? "Attivo · ultimo backup " + when : abErr);
+            st.setTextColor(abErr.isEmpty() ? GREEN : RED);
+            auto.add(st);
+            auto.add(linkRow("Fai il backup ora", ACCENT, v -> new Thread(() -> {
+                boolean ok = WeeklyReceiver.runBackupIfDue(getApplicationContext(), true);
+                runOnUiThread(() -> { toast(ok ? "Backup salvato." : "Backup non riuscito: scegli di nuovo il file."); showTab("backup"); });
+            }).start()));
+            auto.add(linkRow("Cambia file", ACCENT, v -> chooseAutoBackupFile()));
+            auto.add(linkRow("Disattiva", RED, v -> {
+                prefs.edit().remove("autoBackupUri").remove("autoBackupLast").remove("autoBackupError").apply();
+                showTab("backup");
+            }));
+        }
+        addGroup(auto);
+
+        content.addView(groupLabel("Manuale"));
+        List<View> man = new ArrayList<>();
+        man.add(linkRow("Esporta backup (JSON)", ACCENT, v -> createDoc("forma-backup.json", "application/json", REQ_EXPORT)));
+        man.add(linkRow("Esporta per Excel (CSV)", ACCENT, v -> createDoc("forma.csv", "text/csv", REQ_CSV)));
+        addGroup(man);
+
+        content.addView(groupLabel("Ripristino"));
+        List<View> rip = new ArrayList<>();
+        rip.add(linkRow("Importa un backup…", ACCENT, v -> new AlertDialog.Builder(this)
+                .setTitle("Importare un backup?")
+                .setMessage("I dati attuali verranno sostituiti da quelli del file. Prima l'app salva da sola una copia dei dati attuali, così puoi tornare indietro.")
+                .setPositiveButton("Scegli file", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_IMPORT);
+                })
+                .setNegativeButton("Annulla", null)
+                .show()));
+        rip.add(linkRow("Annulla l'ultimo import", RED, v -> restoreLastSafetyBackup()));
+        addGroup(rip);
     }
 
     // ---------- SINTOMI ----------
@@ -1875,7 +2074,7 @@ public class MainActivity extends Activity {
 
     // ---------- ACQUA ----------
     void screenAcqua() {
-        content.addView(header("Acqua", "Idratazione di oggi"));
+        content.addView(header("Acqua", "Oggi e ultimi 7 giorni"));
         String today = Util.today();
         int total = db.waterOn(today);
         double goal = prefDouble("waterGoal", 2000);
@@ -2250,170 +2449,6 @@ public class MainActivity extends Activity {
     }
 
     // ---------- IMPOSTAZIONI ----------
-    void screenImpostazioni() {
-        content.addView(header("Impostazioni", "Profilo, promemoria, backup e aggiornamenti"));
-
-        LinearLayout c = card();
-        c.addView(heading("Profilo e obiettivi"));
-        EditText height = numInput("Altezza in cm (es. 175)", prefs.getString("heightCm", ""));
-        c.addView(label("Altezza (cm) — per l'IMC")); c.addView(height);
-        EditText target = numInput("Peso obiettivo in kg", prefs.getString("targetKg", ""));
-        c.addView(label("Peso obiettivo (kg)")); c.addView(target);
-        EditText kcalGoal = input("Obiettivo calorie giornaliere", prefs.getString("kcalGoal", ""), InputType.TYPE_CLASS_NUMBER);
-        c.addView(label("Obiettivo kcal/giorno")); c.addView(kcalGoal);
-        EditText protGoal = input("Obiettivo proteine giornaliere (g)", prefs.getString("proteinGoal", ""), InputType.TYPE_CLASS_NUMBER);
-        c.addView(label("Obiettivo proteine (g/giorno)")); c.addView(protGoal);
-        EditText waterGoal = input("Obiettivo acqua giornaliera (ml)", prefs.getString("waterGoal", "2000"), InputType.TYPE_CLASS_NUMBER);
-        c.addView(label("Obiettivo acqua (ml/giorno)")); c.addView(waterGoal);
-        c.addView(primaryBtn("Salva profilo e obiettivi", v -> {
-            prefs.edit().putString("heightCm", height.getText().toString().trim())
-                    .putString("targetKg", target.getText().toString().trim())
-                    .putString("kcalGoal", kcalGoal.getText().toString().trim())
-                    .putString("proteinGoal", protGoal.getText().toString().trim())
-                    .putString("waterGoal", waterGoal.getText().toString().trim()).apply();
-            toast("Impostazioni salvate.");
-        }));
-        List<View> settingCards = new ArrayList<>();
-        settingCards.add(c);
-
-        LinearLayout rem = card();
-        rem.addView(heading("Promemoria iniezione"));
-        Switch sw = new Switch(this);
-        sw.setText("Promemoria settimanale attivo");
-        sw.setTextColor(TEXT); sw.setTextSize(17); sw.setMinHeight(dp(52));
-        sw.setChecked(prefs.getBoolean("reminderOn", true));
-        rem.addView(sw);
-        int curWd = prefs.getInt("injWeekday", Calendar.MONDAY);
-        String curWdName = WEEKDAYS[0];
-        for (int i = 0; i < 7; i++) if (WEEKDAY_CAL[i] == curWd) curWdName = WEEKDAYS[i];
-        Spinner weekday = spinner(WEEKDAYS, curWdName);
-        rem.addView(label("Giorno dell'iniezione")); rem.addView(weekday);
-        String[] time = {String.format(Locale.ROOT, "%02d:%02d", prefs.getInt("injHour", 9), prefs.getInt("injMinute", 0))};
-        Button timeBtn = secondaryBtn("Ora: " + time[0], null);
-        timeBtn.setOnClickListener(v -> pickTime(time[0], t -> { time[0] = t; timeBtn.setText("Ora: " + t); }));
-        rem.addView(label("Ora del promemoria")); rem.addView(timeBtn);
-        rem.addView(primaryBtn("Salva promemoria", v -> {
-            String[] p = time[0].split(":");
-            prefs.edit().putBoolean("reminderOn", sw.isChecked())
-                    .putInt("injWeekday", WEEKDAY_CAL[weekday.getSelectedItemPosition()])
-                    .putInt("injHour", Integer.parseInt(p[0])).putInt("injMinute", Integer.parseInt(p[1])).apply();
-            if (sw.isChecked()) { requestNotificationPermission(); ReminderReceiver.schedule(this); }
-            else ReminderReceiver.cancel(this);
-            toast("Promemoria salvato.");
-        }));
-        Switch wk = new Switch(this);
-        wk.setText("Riepilogo della settimana (domenica alle 19)");
-        wk.setTextColor(TEXT); wk.setTextSize(17); wk.setMinHeight(dp(52));
-        wk.setChecked(prefs.getBoolean("weeklyOn", true));
-        wk.setOnCheckedChangeListener((b, on) -> {
-            prefs.edit().putBoolean("weeklyOn", on).apply();
-            if (on) requestNotificationPermission();
-        });
-        rem.addView(wk);
-        rem.addView(caption("Una notifica con peso, calorie e proteine della settimana; toccandola l'IA fa il punto e ti dà un consiglio."));
-        settingCards.add(rem);
-
-        LinearLayout gh = card();
-        gh.addView(heading("Aggiornamenti app"));
-        gh.addView(caption("Versione installata: " + BuildConfig.VERSION_NAME + ". Quando esce una versione nuova te lo dice l'app: tocchi «Aggiorna» e si installa da sola."));
-        Switch auto = new Switch(this);
-        auto.setText("Controlla da solo all'apertura");
-        auto.setChecked(prefs.getBoolean("autoUpdateCheck", true));
-        auto.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("autoUpdateCheck", on).apply());
-        gh.addView(auto);
-        gh.addView(primaryBtn("Controlla aggiornamenti", v -> new UpdateChecker(this).check(true)));
-        settingCards.add(gh);
-
-        LinearLayout backup = card();
-        backup.addView(heading("Backup dei dati"));
-        backup.addView(caption("I dati sono solo su questo telefono: esporta un backup JSON ogni tanto e conservalo al sicuro."));
-        backup.addView(label("Backup automatico settimanale"));
-        String abUri = prefs.getString("autoBackupUri", ""), abErr = prefs.getString("autoBackupError", "");
-        long abLast = prefs.getLong("autoBackupLast", 0);
-        if (abUri.isEmpty()) {
-            backup.addView(caption("Ogni domenica l'app aggiorna da sola un file di backup dove vuoi tu. Consigliato: scegli Google Drive, così i dati si salvano anche se perdi il telefono."));
-            backup.addView(primaryBtn("Attiva backup automatico", v -> chooseAutoBackupFile()));
-        } else {
-            String when = abLast > 0 ? new java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.ITALIAN).format(new java.util.Date(abLast)) : "mai";
-            TextView st = body(abErr.isEmpty() ? "Attivo. Ultimo backup: " + when : abErr);
-            st.setTextColor(abErr.isEmpty() ? GREEN : RED);
-            backup.addView(st);
-            LinearLayout abRow = row();
-            Button now = secondaryBtn("Fai ora", v -> new Thread(() -> {
-                boolean ok = WeeklyReceiver.runBackupIfDue(getApplicationContext(), true);
-                runOnUiThread(() -> { toast(ok ? "Backup salvato." : "Backup non riuscito: scegli di nuovo il file."); showTab("impostazioni"); });
-            }).start());
-            Button change = secondaryBtn("Cambia file", v -> chooseAutoBackupFile());
-            Button off = coloredBtn("Disattiva", RED, RED, v -> {
-                prefs.edit().remove("autoBackupUri").remove("autoBackupLast").remove("autoBackupError").apply();
-                showTab("impostazioni");
-            });
-            for (Button bb : new Button[]{now, change, off}) { bb.setTextSize(14); }
-            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1f); l1.rightMargin = dp(6);
-            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, -2, 1f); l2.rightMargin = dp(6);
-            abRow.addView(now, l1); abRow.addView(change, l2); abRow.addView(off, new LinearLayout.LayoutParams(0, -2, 1f));
-            backup.addView(abRow);
-        }
-        backup.addView(label("Backup manuale"));
-        backup.addView(secondaryBtn("Esporta backup JSON", v -> createDoc("percorso-peso-backup.json", "application/json", REQ_EXPORT)));
-        backup.addView(secondaryBtn("Esporta CSV (peso, iniezioni, pasti)", v -> createDoc("percorso-peso.csv", "text/csv", REQ_CSV)));
-        backup.addView(secondaryBtn("Importa backup JSON (sostituisce i dati)", v -> new AlertDialog.Builder(this)
-                .setTitle("Importare un backup?")
-                .setMessage("I dati attuali verranno sostituiti da quelli del file. Prima dell'import l'app salva automaticamente una copia dei dati attuali (ultime 5 copie, dentro l'app).")
-                .setPositiveButton("Scegli file", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("*/*");
-                    startActivityForResult(i, REQ_IMPORT);
-                })
-                .setNegativeButton("Annulla", null)
-                .show()));
-        backup.addView(secondaryBtn("Ripristina i dati prima dell'ultimo import", v -> restoreLastSafetyBackup()));
-        settingCards.add(backup);
-
-        LinearLayout look = card();
-        look.addView(heading("Aspetto"));
-        look.addView(caption("Automatico segue il tema chiaro/scuro del telefono."));
-        String cur = prefs.getString("theme", "auto");
-        String[][] modes = {{"auto", "Automatico"}, {"light", "Chiaro"}, {"dark", "Scuro"}};
-        LinearLayout seg = row();
-        GradientDrawable sg = new GradientDrawable();
-        sg.setColor(CARD2); sg.setCornerRadius(dp(10));
-        seg.setBackground(sg);
-        seg.setPadding(dp(2), dp(2), dp(2), dp(2));
-        for (String[] m : modes) {
-            boolean sel = m[0].equals(cur);
-            TextView t = new TextView(this);
-            t.setText(m[1]); t.setTextSize(14.5f); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
-            t.setTextColor(TEXT); t.setTypeface(sel ? SEMI : Typeface.DEFAULT);
-            t.setPadding(dp(4), dp(8), dp(4), dp(8));
-            if (sel) {
-                GradientDrawable g = new GradientDrawable();
-                g.setColor(DARK ? Color.rgb(99, 99, 102) : Color.WHITE); g.setCornerRadius(dp(8));
-                t.setBackground(g); t.setElevation(dp(1));
-            }
-            t.setOnClickListener(v -> {
-                if (m[0].equals(prefs.getString("theme", "auto"))) return;
-                prefs.edit().putString("theme", m[0]).apply();
-                recreate();
-            });
-            seg.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        }
-        LinearLayout.LayoutParams segLp = new LinearLayout.LayoutParams(-1, -2);
-        segLp.topMargin = dp(8);
-        seg.setLayoutParams(segLp);
-        look.addView(seg);
-        settingCards.add(0, look);
-
-        LinearLayout about = card();
-        about.addView(heading("Informazioni"));
-        about.addView(caption("Forma — versione " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"));
-        about.addView(caption("Diario personale locale: nessun account, nessun cloud, nessun tracciamento. La connessione serve solo per controllare gli aggiornamenti e, se la configuri tu, per l'IA."));
-        about.addView(caption("⚕️ Questa app è un diario personale e non sostituisce il parere del medico. Dose e terapia vanno seguite secondo le indicazioni del tuo medico; per sintomi importanti o dubbi, contattalo."));
-        settingCards.add(about);
-        addGrid(settingCards, 2);
-    }
-
     void chooseAutoBackupFile() {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -2454,7 +2489,7 @@ public class MainActivity extends Activity {
                 boolean ok = WeeklyReceiver.runBackupIfDue(getApplicationContext(), true);
                 runOnUiThread(() -> {
                     toast(ok ? "Backup automatico attivo: primo backup fatto." : "Non riesco a scrivere in quel file: scegli un'altra posizione.");
-                    if (currentTab.equals("impostazioni")) showTab("impostazioni");
+                    if (currentTab.equals("backup")) showTab("backup");
                 });
             }).start();
             return;
