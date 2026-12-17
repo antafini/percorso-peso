@@ -10,8 +10,8 @@ android {
         targetSdk 34
         // Cambiando versionName (e aumentando versionCode di 1) e facendo push, il
         // workflow di release crea da solo la release vX.Y.Z con l'APK firmato.
-        versionCode 15
-        versionName "1.5.4"
+        versionCode 16
+        versionName "1.5.5"
     }
 
     buildFeatures { buildConfig true }

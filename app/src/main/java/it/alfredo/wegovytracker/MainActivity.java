@@ -1334,7 +1334,7 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         LinearLayout top = row();
         top.addView(sectionTitle("drop", ACCENT2, "Acqua · oggi"), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView more = new TextView(this); more.setText("Dettagli"); more.setTextSize(15); more.setTextColor(ACCENT);
+        TextView more = new TextView(this); more.setText("Storico"); more.setTextSize(15); more.setTextColor(ACCENT);
         more.setPadding(dp(8), dp(4), 0, dp(4)); more.setOnClickListener(v -> showTab("acqua"));
         top.addView(more);
         c.addView(top);
