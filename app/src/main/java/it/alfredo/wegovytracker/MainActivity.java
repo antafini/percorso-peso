@@ -1168,7 +1168,7 @@ public class MainActivity extends Activity {
         if (d.isEmpty()) { toast("Scrivi prima cosa hai mangiato, con le quantità se le sai."); return; }
         if (!aiConfigured()) { setupGeminiDialog(() -> estimateMealWithAi(descr, nutr, info, btn)); return; }
         btn.setEnabled(false); btn.setText("Calcolo…");
-        info.setVisibility(View.VISIBLE); info.setText("Sto stimando le calorie…");
+        info.setVisibility(View.VISIBLE); info.setText("Sto stimando le calorie… (se il servizio è occupato riprovo da solo, può volerci qualche secondo)");
         aiChat(prefs.getString("aiEndpoint", ""), prefs.getString("aiModel", ""), SecureStore.get(prefs, "aiKey"),
                 Foods.AI_SYSTEM_PROMPT, "Pasto: " + d, (text, err) -> {
                     btn.setEnabled(true); btn.setText("Calcola IA");
@@ -1553,43 +1553,68 @@ public class MainActivity extends Activity {
 
     interface AiResult { void done(String text, String error); }
 
-    /** Chiamata chat compatibile OpenAI in background; il risultato arriva sul thread UI. */
+    /**
+     * Chiamata chat compatibile OpenAI in background; il risultato arriva sul thread UI.
+     * Errori temporanei (429/5xx/rete) vengono ripetuti con attesa crescente; per Gemini,
+     * esauriti i tentativi, si passa al modello di riserva (vedi AiRetry).
+     */
     void aiChat(String endpoint, String model, String key, String system, String userText, AiResult cb) {
         if (!isHttps(endpoint)) { cb.done(null, "Endpoint non sicuro: usa un indirizzo https://."); return; }
+        String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
         new Thread(() -> {
             try {
-                String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
-                HttpURLConnection c = (HttpURLConnection) new URL(base + "/chat/completions").openConnection();
-                c.setInstanceFollowRedirects(false); // niente redirect: la chiave non deve finire altrove
-                c.setRequestMethod("POST");
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setRequestProperty("Authorization", "Bearer " + key);
-                c.setConnectTimeout(20000); c.setReadTimeout(60000);
-                c.setDoOutput(true);
-                JSONObject payload = new JSONObject();
-                payload.put("model", model);
-                JSONArray msgs = new JSONArray();
-                msgs.put(new JSONObject().put("role", "system").put("content", system));
-                msgs.put(new JSONObject().put("role", "user").put("content", userText));
-                payload.put("messages", msgs);
-                try (OutputStream os = c.getOutputStream()) { os.write(payload.toString().getBytes(StandardCharsets.UTF_8)); }
-                int code = c.getResponseCode();
-                InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
-                String body = in != null ? UpdateChecker.readAll(in) : "";
-                if (code < 200 || code >= 300) {
-                    String msg = code == 429
-                            ? "Troppe richieste o limite gratuito raggiunto (codice 429). Riprova tra qualche minuto."
-                            : "Errore dal servizio IA (codice " + code + "). Controlla chiave, modello ed endpoint, oppure riprova più tardi.";
+                AiRetry.Result r = AiRetry.run(AiRetry.modelChain(base, model),
+                        m -> aiRequest(base, m, key, system, userText), Thread::sleep, new java.util.Random());
+                // solo modello, codici e decisioni: mai chiave o testo del pasto
+                android.util.Log.i("PercorsoPesoAI", String.join(" | ", r.log));
+                if (!r.ok()) {
+                    String msg;
+                    if (r.code == -1) msg = "Richiesta non riuscita: controlla la connessione e riprova.";
+                    else if (r.code == 429) msg = "Limite di richieste raggiunto (codice 429). Con il piano gratuito c'è un limite al minuto e al giorno: riprova tra qualche minuto.";
+                    else if (r.code == 503 || r.code == 500 || r.code == 502 || r.code == 504 || r.code == 529) msg = "Il servizio IA è sovraccarico in questo momento (codice " + r.code + "). Ho riprovato più volte: riprova tra qualche minuto.";
+                    else if (r.code == 401 || r.code == 403) msg = "Chiave API non valida o non autorizzata (codice " + r.code + "). Controlla la chiave in Altro → Consigli IA.";
+                    else if (r.code == 404) msg = "Modello non trovato (codice 404). Controlla il nome del modello in Altro → Consigli IA.";
+                    else msg = "Errore dal servizio IA (codice " + r.code + "). Controlla chiave, modello ed endpoint, oppure riprova più tardi.";
                     runOnUiThread(() -> cb.done(null, msg));
                     return;
                 }
-                JSONObject resp = new JSONObject(body);
+                JSONObject resp = new JSONObject(r.body);
                 String text = resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
                 runOnUiThread(() -> cb.done(text, text.isEmpty() ? "Il servizio non ha restituito una risposta." : null));
             } catch (Exception e) {
                 runOnUiThread(() -> cb.done(null, "Richiesta non riuscita: verifica connessione, endpoint e chiave, poi riprova."));
             }
         }).start();
+    }
+
+    /** Una singola richiesta HTTP (senza tentativi ripetuti). */
+    static AiRetry.Response aiRequest(String base, String model, String key, String system, String userText) throws java.io.IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(base + "/chat/completions").openConnection();
+        try {
+            c.setInstanceFollowRedirects(false); // niente redirect: la chiave non deve finire altrove
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Authorization", "Bearer " + key);
+            c.setConnectTimeout(15000); c.setReadTimeout(45000);
+            c.setDoOutput(true);
+            String payload;
+            try {
+                JSONArray msgs = new JSONArray();
+                msgs.put(new JSONObject().put("role", "system").put("content", system));
+                msgs.put(new JSONObject().put("role", "user").put("content", userText));
+                payload = new JSONObject().put("model", model).put("messages", msgs).toString();
+            } catch (org.json.JSONException e) { throw new java.io.IOException(e); }
+            try (OutputStream os = c.getOutputStream()) { os.write(payload.getBytes(StandardCharsets.UTF_8)); }
+            int code = c.getResponseCode();
+            InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+            String body;
+            try { body = in != null ? UpdateChecker.readAll(in) : ""; }
+            catch (java.io.IOException e) { throw e; }
+            catch (Exception e) { throw new java.io.IOException(e); }
+            return new AiRetry.Response(code, body, c.getHeaderField("Retry-After"));
+        } finally {
+            c.disconnect();
+        }
     }
 
     void askAiApi(String endpoint, String model, String key, String userText, TextView answer) {

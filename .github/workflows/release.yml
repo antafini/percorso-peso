@@ -64,7 +64,7 @@ jobs:
       - name: Test logica (Util)
         if: steps.tag.outputs.go == 'true'
         run: |
-          javac -d /tmp/utest app/src/main/java/it/alfredo/wegovytracker/Util.java app/src/main/java/it/alfredo/wegovytracker/Foods.java app/src/test/java/it/alfredo/wegovytracker/UtilTest.java
+          javac -d /tmp/utest app/src/main/java/it/alfredo/wegovytracker/Util.java app/src/main/java/it/alfredo/wegovytracker/Foods.java app/src/main/java/it/alfredo/wegovytracker/AiRetry.java app/src/test/java/it/alfredo/wegovytracker/UtilTest.java
           java -cp /tmp/utest it.alfredo.wegovytracker.UtilTest
 
       - name: Prepara keystore

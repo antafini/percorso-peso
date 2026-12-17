@@ -51,8 +51,80 @@ public class UtilTest {
         double[] en = Foods.parseAiNutrition("{\"calories\": 420, \"protein\": 20, \"carbs\": 50, \"fat\": 12}");
         assertTrue(en != null && en[0] == 420 && en[3] == 12, "risposta IA in inglese");
         assertTrue(Foods.parseAiNutrition("Non so stimare questo pasto.") == null, "risposta IA senza numeri");
+        testAiRetry();
         System.out.println("UtilTest: tutti i test superati");
     }
+    /** Trasporto finto: risponde con i codici in coda e registra i modelli chiamati. */
+    static AiRetry.Transport fake(java.util.List<String> calls, Object... codes) {
+        java.util.Deque<Object> q = new java.util.ArrayDeque<>(java.util.Arrays.asList(codes));
+        return model -> {
+            calls.add(model);
+            Object c = q.isEmpty() ? (Object) 200 : q.poll();
+            if (c instanceof String && ((String) c).equals("timeout")) throw new java.net.SocketTimeoutException("timeout");
+            if (c instanceof String) { String[] p = ((String) c).split(":"); return new AiRetry.Response(Integer.parseInt(p[0]), "", p[1]); }
+            int code = (Integer) c;
+            return new AiRetry.Response(code, code == 200 ? "{\"ok\":1}" : "err", null);
+        };
+    }
+
+    static void testAiRetry() {
+        try {
+            java.util.Random rnd = new java.util.Random(1);
+            java.util.List<Long> waits = new java.util.ArrayList<>();
+            AiRetry.Sleeper sl = waits::add;
+            java.util.List<String> chain = AiRetry.modelChain("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-latest");
+            assertTrue(chain.equals(java.util.Arrays.asList("gemini-flash-latest", "gemini-flash-lite-latest")), "catena Gemini con riserva");
+            assertTrue(AiRetry.modelChain("https://api.openai.com/v1", "gpt-x").size() == 1, "nessuna riserva per altri servizi");
+            assertTrue(AiRetry.modelChain("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest").size() == 1, "nessun doppione della riserva");
+
+            // 503 poi successo: un nuovo tentativo sullo stesso modello
+            java.util.List<String> calls = new java.util.ArrayList<>();
+            AiRetry.Result r = AiRetry.run(chain, fake(calls, 503, 200), sl, rnd);
+            assertTrue(r.ok() && r.model.equals("gemini-flash-latest") && calls.size() == 2 && waits.size() == 1, "503 poi ok");
+            assertTrue(waits.get(0) >= 500 && waits.get(0) <= 1000, "primo backoff tra 0,5 e 1 s");
+
+            // 503 sempre sul primo modello: 3 tentativi, poi riserva che risponde
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 200), sl, rnd);
+            assertTrue(r.ok() && r.model.equals("gemini-flash-lite-latest"), "fallback al modello lite");
+            assertTrue(calls.equals(java.util.Arrays.asList("gemini-flash-latest", "gemini-flash-latest", "gemini-flash-latest", "gemini-flash-lite-latest")), "ordine dei tentativi");
+            assertTrue(waits.size() == 2 && waits.get(1) >= 1000 && waits.get(1) <= 2000, "backoff esponenziale");
+
+            // tutto fallisce: si ferma dopo 3+3 tentativi con l'ultimo codice
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, 503, 503, 503, 503, 503, 503, 200), sl, rnd);
+            assertTrue(!r.ok() && r.code == 503 && calls.size() == 6, "si ferma a tentativi esauriti");
+
+            // 401 non si ripete e non passa alla riserva
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, 401), sl, rnd);
+            assertTrue(r.code == 401 && calls.size() == 1 && waits.isEmpty(), "401 non ripetuto");
+            calls.clear();
+            r = AiRetry.run(chain, fake(calls, 400), sl, rnd);
+            assertTrue(r.code == 400 && calls.size() == 1, "400 non ripetuto");
+
+            // 404: modello inesistente, passa subito alla riserva senza attese
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, 404, 200), sl, rnd);
+            assertTrue(r.ok() && r.model.equals("gemini-flash-lite-latest") && waits.isEmpty(), "404 va alla riserva");
+
+            // 429 con Retry-After: 3 secondi rispettati
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, "429:3", 200), sl, rnd);
+            assertTrue(r.ok() && waits.get(0) == 3000, "Retry-After rispettato");
+            assertTrue(AiRetry.backoffMs(0, "600", rnd) == AiRetry.MAX_RETRY_AFTER_MS, "Retry-After limitato");
+            assertTrue(AiRetry.backoffMs(9, null, rnd) <= AiRetry.MAX_BACKOFF_MS, "backoff massimo");
+
+            // timeout di rete: ripetuto come errore temporaneo
+            calls.clear(); waits.clear();
+            r = AiRetry.run(chain, fake(calls, "timeout", 200), sl, rnd);
+            assertTrue(r.ok() && calls.size() == 2, "timeout ripetuto");
+            calls.clear();
+            r = AiRetry.run(chain, fake(calls, "timeout", "timeout", "timeout", "timeout", "timeout", "timeout"), sl, rnd);
+            assertTrue(!r.ok() && r.code == -1 && calls.size() == 6, "rete assente: errore -1");
+        } catch (InterruptedException e) { throw new AssertionError(e); }
+    }
+
     static void assertTrue(boolean cond, String name) {
         if (!cond) throw new AssertionError("Test fallito: " + name);
     }
