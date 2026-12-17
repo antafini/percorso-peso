@@ -9,7 +9,7 @@ name: Release APK
 on:
   push:
     branches: [main, master, "claude/**"]
-    paths: [app/build.gradle]
+    paths: [app/build.gradle, .github/workflows/release.yml]
   release:
     types: [published]
 
@@ -102,12 +102,29 @@ jobs:
           NOTES=".github/release-notes/${TAG}.md"
           if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Percorso Peso ${TAG}" > notes.md; fi
 
-      - name: Allega APK alla release
+      - name: Pubblica la release con l'APK
         if: steps.tag.outputs.go == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Percorso Peso ${{ env.TAG }}
-          body_path: notes.md
-          files: ${{ env.APK }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # elimina eventuali bozze vuote rimaste da tentativi falliti per lo stesso tag
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" | while read -r id; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" && echo "Bozza $id eliminata"
+          done
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # release gia' pubblicata (es. creata dal sito): allega o sostituisce l'APK
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            # fino a 4 tentativi: l'API di GitHub ogni tanto risponde 500
+            for i in 1 2 3 4; do
+              gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+                --title "Percorso Peso $TAG" --notes-file notes.md --latest && break
+              if [ "$i" = 4 ]; then exit 1; fi
+              echo "Tentativo $i non riuscito, riprovo tra $((i * 20)) s"; sleep $((i * 20))
+              gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id" | while read -r id; do
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+              done
+            done
+          fi
