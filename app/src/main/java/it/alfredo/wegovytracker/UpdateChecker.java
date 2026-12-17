@@ -2,14 +2,18 @@ package it.alfredo.wegovytracker;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
-import android.provider.Settings;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -20,6 +24,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -31,17 +36,13 @@ import java.util.Arrays;
 
 /**
  * Aggiornamenti gestiti tutti dentro l'app: controlla se c'è una versione nuova,
- * la scarica in background e apre l'installer di Android. Nessun browser.
+ * la scarica col gestore download di Android e controlla la firma. Nessun browser.
  * Dietro le quinte i file restano sulle release del repository.
  */
 public class UpdateChecker {
     private static final String OWNER = "antafini";
     private static final String REPO = "percorso-peso";
-    private static final String[] ALLOWED_HOSTS = {
-            "github.com", "api.github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
-    };
-    /** L'utente è andato nelle impostazioni a consentire l'installazione: al ritorno riprendiamo. */
-    static boolean pendingInstall = false;
+    private static final String APK_MIME = "application/vnd.android.package-archive";
 
     private final Activity activity;
     public UpdateChecker(Activity a) { activity = a; }
@@ -91,7 +92,7 @@ public class UpdateChecker {
         new AlertDialog.Builder(activity)
                 .setTitle("Nuova versione disponibile")
                 .setMessage(msg)
-                .setPositiveButton("Aggiorna", (d, w) -> download(apkUrl))
+                .setPositiveButton("Aggiorna", (d, w) -> download(apkUrl, tag))
                 .setNegativeButton("Più tardi", null)
                 .show();
     }
@@ -111,7 +112,34 @@ public class UpdateChecker {
         return sb.toString().trim();
     }
 
-    private void download(String apkUrl) {
+    /**
+     * Scarica con il gestore download di Android: l'app non chiede il permesso di installare
+     * altre app (è quello che fa scattare Play Protect). Finito il download controlliamo la
+     * firma e poi l'utente installa toccando la notifica «download completato».
+     */
+    private void download(String apkUrl, String tag) {
+        String ver = tag.startsWith("v") ? tag.substring(1) : tag;
+        DownloadManager dm = (DownloadManager) activity.getSystemService(Context.DOWNLOAD_SERVICE);
+        final long id;
+        try {
+            String name = "Forma-" + ver + ".apk";
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(apkUrl))
+                    .setTitle("Forma " + ver)
+                    .setDescription("Aggiornamento di Forma")
+                    .setMimeType(APK_MIME)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            if (Build.VERSION.SDK_INT >= 29) r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            else {
+                File old = new File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name);
+                if (old.exists()) old.delete();
+                r.setDestinationInExternalFilesDir(activity, Environment.DIRECTORY_DOWNLOADS, name);
+            }
+            id = dm.enqueue(r);
+        } catch (Exception e) {
+            alert("Download non riuscito", "Non sono riuscito ad avviare il download. Riprova più tardi.");
+            return;
+        }
+
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (22 * activity.getResources().getDisplayMetrics().density);
@@ -126,46 +154,79 @@ public class UpdateChecker {
                 .setTitle("Aggiornamento")
                 .setView(box)
                 .setCancelable(false)
-                .setNegativeButton("Annulla", (d, w) -> cancelled[0] = true)
+                .setNegativeButton("Annulla", (d, w) -> { cancelled[0] = true; dm.remove(id); })
                 .show();
 
         new Thread(() -> {
-            File out = FileShareProvider.apkFile(activity);
             try {
-                HttpURLConnection c = openFollowingRedirects(apkUrl);
-                long total = c.getContentLengthLong();
-                try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {
-                    byte[] buf = new byte[64 * 1024];
-                    long done = 0; int n, lastPct = -1;
-                    while ((n = in.read(buf)) > 0) {
-                        if (cancelled[0]) throw new InterruptedException();
-                        os.write(buf, 0, n); done += n;
-                        if (total > 0) {
-                            int pct = (int) (done * 100 / total);
-                            if (pct != lastPct) {
-                                lastPct = pct; long d = done;
-                                ui(() -> { bar.setProgress(pct); status.setText(String.format(java.util.Locale.ITALY,
-                                        "%.1f di %.1f MB", d / 1048576.0, total / 1048576.0)); });
-                            }
-                        }
+                while (true) {
+                    if (cancelled[0]) return;
+                    Thread.sleep(400);
+                    int st; long done, total;
+                    try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                        if (c == null || !c.moveToFirst()) { if (cancelled[0]) return; throw new Exception("download sparito"); }
+                        st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                        done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                        total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    }
+                    if (st == DownloadManager.STATUS_FAILED) throw new Exception("download fallito");
+                    if (st == DownloadManager.STATUS_SUCCESSFUL) break;
+                    if (total > 0) {
+                        int pct = (int) (done * 100 / total);
+                        ui(() -> { bar.setProgress(pct); status.setText(String.format(java.util.Locale.ITALY,
+                                "%.1f di %.1f MB", done / 1048576.0, total / 1048576.0)); });
                     }
                 }
-                String problem = verify(out);
+                String problem = verifyDownload(dm, id);
+                if (problem != null) dm.remove(id);
                 ui(() -> {
                     try { dlg.dismiss(); } catch (Exception ignored) {}
-                    if (problem != null) { out.delete(); alert("Aggiornamento non installato", problem); }
-                    else install();
+                    if (problem != null) alert("Aggiornamento non installato", problem);
+                    else showReady(dm, id);
                 });
-            } catch (InterruptedException e) {
-                out.delete();
             } catch (Exception e) {
-                out.delete();
+                if (cancelled[0]) return;
+                dm.remove(id);
                 ui(() -> {
                     try { dlg.dismiss(); } catch (Exception ignored) {}
                     alert("Download non riuscito", "Controlla la connessione e riprova da Impostazioni → Aggiornamenti.");
                 });
             }
         }).start();
+    }
+
+    private void showReady(DownloadManager dm, long id) {
+        if (activity.isFinishing()) return;
+        new AlertDialog.Builder(activity)
+                .setTitle("Aggiornamento pronto")
+                .setMessage("Scaricato e verificato: è proprio Forma, firmata con la tua chiave.\n\n"
+                        + "Per installarlo tocca la notifica «Forma … download completato» "
+                        + "(scorri giù dall'alto dello schermo), oppure «Apri download» qui sotto e tocca il file.")
+                .setPositiveButton("Apri download", (d, w) -> {
+                    try { activity.startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch (Exception e) { toast("Apri la notifica del download per installare."); }
+                })
+                .setNegativeButton("OK", null)
+                .show();
+    }
+
+    /** Copia il file scaricato in cache e controlla che sia questa app, firmata con la stessa chiave. */
+    private String verifyDownload(DownloadManager dm, long id) {
+        File tmp = new File(activity.getCacheDir(), "verifica.apk");
+        try {
+            try (ParcelFileDescriptor pfd = dm.openDownloadedFile(id);
+                 InputStream in = new FileInputStream(pfd.getFileDescriptor());
+                 OutputStream os = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[64 * 1024]; int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            }
+            return verify(tmp);
+        } catch (Exception e) {
+            return "Non sono riuscito a verificare il file scaricato. Riprova.";
+        } finally {
+            tmp.delete();
+        }
     }
 
     /** Controlla che il file sia davvero un aggiornamento di questa app, firmato con la stessa chiave. */
@@ -194,71 +255,12 @@ public class UpdateChecker {
         return pi.signatures;
     }
 
-    /** Apre l'installer di Android; se serve, prima chiede il permesso (una volta sola). */
-    void install() {
-        File apk = FileShareProvider.apkFile(activity);
-        if (!apk.exists() || apk.length() == 0) return;
-        if (!activity.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity)
-                    .setTitle("Un ultimo passaggio")
-                    .setMessage("Per installare gli aggiornamenti Android chiede di consentirlo una volta sola.\n\n"
-                            + "Nella schermata che si apre attiva «Consenti da questa fonte», poi torna indietro: l'installazione parte da sola.")
-                    .setPositiveButton("Apri", (d, w) -> {
-                        pendingInstall = true;
-                        try {
-                            activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + activity.getPackageName())));
-                        } catch (Exception e) {
-                            pendingInstall = false;
-                            toast("Impossibile aprire le impostazioni.");
-                        }
-                    })
-                    .setNegativeButton("Annulla", null)
-                    .show();
-            return;
-        }
-        Intent i = new Intent(Intent.ACTION_VIEW);
-        i.setDataAndType(FileShareProvider.APK_URI, "application/vnd.android.package-archive");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { activity.startActivity(i); }
-        catch (Exception e) { toast("Impossibile avviare l'installazione."); }
-    }
-
-    /** Da chiamare in onResume: se l'utente ha appena dato il permesso, riprende l'installazione. */
-    static void resumePendingInstall(Activity a) {
-        if (!pendingInstall) return;
-        pendingInstall = false;
-        if (a.getPackageManager().canRequestPackageInstalls()) new UpdateChecker(a).install();
-        else Toast.makeText(a, "Permesso non concesso: aggiornamento annullato.", Toast.LENGTH_LONG).show();
-    }
-
     private static HttpURLConnection open(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestProperty("User-Agent", "PercorsoPeso-Android");
         c.setConnectTimeout(15000); c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(false);
         return c;
-    }
-
-    /** Segue i redirect solo verso host GitHub noti e solo in HTTPS. */
-    private static HttpURLConnection openFollowingRedirects(String url) throws Exception {
-        for (int hop = 0; hop < 6; hop++) {
-            URL u = new URL(url);
-            if (!"https".equals(u.getProtocol()) || !Arrays.asList(ALLOWED_HOSTS).contains(u.getHost()))
-                throw new SecurityException("host non consentito");
-            HttpURLConnection c = open(url);
-            int code = c.getResponseCode();
-            if (code >= 300 && code < 400) {
-                String loc = c.getHeaderField("Location");
-                c.disconnect();
-                if (loc == null) throw new Exception("redirect senza destinazione");
-                url = new URL(u, loc).toString();
-                continue;
-            }
-            if (code != 200) throw new Exception("HTTP " + code);
-            return c;
-        }
-        throw new Exception("troppi redirect");
     }
 
     static String readAll(InputStream in) throws Exception {

@@ -151,11 +151,6 @@ public class MainActivity extends Activity {
         if (i.getBooleanExtra(WeeklyReceiver.EXTRA_WEEK, false)) weekReviewPending = true;
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        UpdateChecker.resumePendingInstall(this);
-    }
-
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
