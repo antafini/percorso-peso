@@ -71,6 +71,8 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.5.4** — Aggiornamenti di nuovo installati direttamente dall'app: niente file nei
+  Download, il file resta nascosto nell'app e viene cancellato dopo l'installazione.
 - **v1.5.3** — Scheda «Altro» riordinata (Diario / Impostazioni, ogni voce apre il suo
   pannello; Backup in una pagina a sé). Acqua spostata in Pasti. Tolte le scorciatoie
   dalla Home. Il tasto Indietro torna alla schermata precedente invece di chiudere l'app.
@@ -144,7 +146,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.5.3.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.5.4.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play
