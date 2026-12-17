@@ -124,6 +124,9 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         db = new Db(this);
         prefs = getSharedPreferences(ReminderReceiver.PREFS, MODE_PRIVATE);
+        // v1.3.2: il vecchio modello Gemini predefinito è spesso sovraccarico, passo a quello veloce
+        if (AiRetry.isGemini(prefs.getString("aiEndpoint", "")) && "gemini-flash-latest".equals(prefs.getString("aiModel", "")))
+            prefs.edit().putString("aiModel", GEMINI_MODEL).apply();
         if (saved != null) currentTab = saved.getString("tab", "home");
         buildUI();
         showTab(currentTab);
@@ -1183,7 +1186,7 @@ public class MainActivity extends Activity {
     }
 
     static final String GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai";
-    static final String GEMINI_MODEL = "gemini-flash-latest";
+    static final String GEMINI_MODEL = AiRetry.GEMINI_DEFAULT;
 
     /** Configurazione guidata di Google Gemini (piano gratuito): basta incollare la chiave. */
     void setupGeminiDialog(Runnable after) {
@@ -1602,7 +1605,10 @@ public class MainActivity extends Activity {
                 JSONArray msgs = new JSONArray();
                 msgs.put(new JSONObject().put("role", "system").put("content", system));
                 msgs.put(new JSONObject().put("role", "user").put("content", userText));
-                payload = new JSONObject().put("model", model).put("messages", msgs).toString();
+                JSONObject pl = new JSONObject().put("model", model).put("messages", msgs);
+                // Gemini: ragionamento breve = risposta in pochi secondi invece di decine
+                if (AiRetry.isGemini(base)) pl.put("reasoning_effort", "low");
+                payload = pl.toString();
             } catch (org.json.JSONException e) { throw new java.io.IOException(e); }
             try (OutputStream os = c.getOutputStream()) { os.write(payload.getBytes(StandardCharsets.UTF_8)); }
             int code = c.getResponseCode();

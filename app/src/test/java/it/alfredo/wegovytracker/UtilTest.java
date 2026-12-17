@@ -75,7 +75,8 @@ public class UtilTest {
             java.util.List<String> chain = AiRetry.modelChain("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-latest");
             assertTrue(chain.equals(java.util.Arrays.asList("gemini-flash-latest", "gemini-flash-lite-latest")), "catena Gemini con riserva");
             assertTrue(AiRetry.modelChain("https://api.openai.com/v1", "gpt-x").size() == 1, "nessuna riserva per altri servizi");
-            assertTrue(AiRetry.modelChain("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest").size() == 1, "nessun doppione della riserva");
+            assertTrue(AiRetry.modelChain("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-flash-lite-latest")
+                    .equals(java.util.Arrays.asList("gemini-flash-lite-latest", "gemini-flash-latest")), "predefinito lite, riserva flash");
 
             // 503 poi successo: un nuovo tentativo sullo stesso modello
             java.util.List<String> calls = new java.util.ArrayList<>();

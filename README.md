@@ -67,6 +67,10 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.3.2** — Calcolo IA molto più veloce: con Gemini il modello predefinito
+  diventa `gemini-flash-lite-latest` con ragionamento breve (risposta in pochi
+  secondi; provato con chiave reale), `gemini-flash-latest` resta come riserva.
+  Chi aveva già configurato Gemini passa al nuovo modello in automatico.
 - **v1.3.1** — IA più affidabile: se il servizio è sovraccarico (503) o limitato
   (429) l'app riprova da sola con attese crescenti (rispettando Retry-After) e,
   con Gemini, passa al modello di riserva `gemini-flash-lite-latest`. Messaggi
@@ -115,7 +119,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.3.1.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.3.2.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

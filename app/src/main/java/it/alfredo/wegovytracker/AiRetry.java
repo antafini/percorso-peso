@@ -17,7 +17,10 @@ final class AiRetry {
     private AiRetry() {}
 
     static final String GEMINI_HOST = "generativelanguage.googleapis.com";
-    static final String GEMINI_FALLBACK = "gemini-flash-lite-latest";
+    /** Modello Gemini consigliato: veloce, nel piano gratuito, provato a dicembre 2026 (~1-10 s). */
+    static final String GEMINI_DEFAULT = "gemini-flash-lite-latest";
+    /** Riserva se il modello "lite" non risponde: più lento e spesso sovraccarico. */
+    static final String GEMINI_SECONDARY = "gemini-flash-latest";
     static final int ATTEMPTS_PER_MODEL = 3;
     static final long MAX_BACKOFF_MS = 8000, MAX_RETRY_AFTER_MS = 20000;
 
@@ -41,11 +44,13 @@ final class AiRetry {
         return code == -1 || code == 429 || code == 500 || code == 502 || code == 503 || code == 504 || code == 529;
     }
 
-    /** Modelli da provare in ordine: per Gemini aggiunge il modello "lite" come riserva. */
+    static boolean isGemini(String endpoint) { return endpoint != null && endpoint.contains(GEMINI_HOST); }
+
+    /** Modelli da provare in ordine: per Gemini aggiunge un modello di riserva diverso da quello scelto. */
     static List<String> modelChain(String endpoint, String model) {
         List<String> out = new ArrayList<>();
         out.add(model);
-        if (endpoint != null && endpoint.contains(GEMINI_HOST) && !GEMINI_FALLBACK.equals(model)) out.add(GEMINI_FALLBACK);
+        if (isGemini(endpoint)) out.add(GEMINI_DEFAULT.equals(model) ? GEMINI_SECONDARY : GEMINI_DEFAULT);
         return out;
     }
 
