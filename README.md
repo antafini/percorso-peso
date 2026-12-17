@@ -71,6 +71,8 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.5.2** — Schede di inserimento e modifica rifatte: pannelli che salgono dal basso
+  con «Annulla» / «Salva», menu azioni stile iPhone, popup arrotondati senza MAIUSCOLO.
 - **v1.5.1** — Risolto l'avviso «app dannosa» di Play Protect: l'app non chiede più
   il permesso di installare altre app. L'aggiornamento si scarica col gestore download
   di Android, viene verificata la firma e si installa toccando la notifica.
@@ -139,7 +141,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.5.1.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.5.2.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

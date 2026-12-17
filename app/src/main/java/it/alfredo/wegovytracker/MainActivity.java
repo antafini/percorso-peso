@@ -127,7 +127,10 @@ public class MainActivity extends Activity {
         boolean dark = wantsDark();
         applyPalette(dark);
         // tema di sistema coerente: dialog, selettori data/ora e menu seguono chiaro/scuro
-        if (dark) setTheme(android.R.style.Theme_Material_NoActionBar);
+        if (dark) {
+            int th = getResources().getIdentifier("AppThemeDark", "style", getPackageName());
+            setTheme(th != 0 ? th : android.R.style.Theme_Material_NoActionBar);
+        }
         super.onCreate(saved);
         db = new Db(this);
         prefs = getSharedPreferences(ReminderReceiver.PREFS, MODE_PRIVATE);
@@ -576,10 +579,7 @@ public class MainActivity extends Activity {
     /** Riga toccabile: tocco (o pressione lunga) apre il menu Modifica / Elimina. */
     void itemActions(View item, Runnable edit, Runnable delete) {
         item.setClickable(true);
-        View.OnClickListener open = v -> new AlertDialog.Builder(this)
-                .setItems(new String[]{"Modifica", "Elimina"}, (d, which) -> { if (which == 0) edit.run(); else delete.run(); })
-                .setNegativeButton("Annulla", null)
-                .show();
+        View.OnClickListener open = v -> actionSheet(new String[]{"Modifica", "Elimina"}, new Runnable[]{edit, delete}, 1);
         item.setOnClickListener(open);
         item.setOnLongClickListener(v -> { open.onClick(v); return true; });
     }
@@ -645,17 +645,129 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Annulla", null).show();
     }
     void dialogForm(String dialogTitle, LinearLayout form, Runnable onSave) {
-        ScrollView sv = new ScrollView(this);
-        form.setPadding(dp(22), dp(10), dp(22), dp(10));
-        sv.addView(form);
-        AlertDialog dlg = new AlertDialog.Builder(this).setTitle(dialogTitle).setView(sv)
-                .setPositiveButton("Salva", (d, w) -> onSave.run())
-                .setNegativeButton("Annulla", null).create();
-        dlg.show();
-        if (dlg.getWindow() != null) {
-            int w = Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32));
-            dlg.getWindow().setLayout(w, WindowManager.LayoutParams.WRAP_CONTENT);
+        sheet(dialogTitle, form, "Salva", onSave);
+    }
+    /**
+     * Pannello che sale dal basso, stile iPhone: maniglia, «Annulla» a sinistra,
+     * titolo al centro, azione in blu a destra. Il contenuto scorre se è lungo.
+     */
+    android.app.Dialog sheet(String sheetTitle, View body, String actionText, Runnable onAction) {
+        android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable(); bg.setColor(CARD);
+        float r = dp(16); bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        root.setBackground(bg);
+
+        View handle = new View(this);
+        GradientDrawable hg = new GradientDrawable(); hg.setColor(LINE); hg.setCornerRadius(dp(3));
+        handle.setBackground(hg);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(36), dp(5));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL; hlp.topMargin = dp(8);
+        root.addView(handle, hlp);
+
+        LinearLayout bar = row(); bar.setPadding(dp(6), dp(4), dp(6), dp(4));
+        TextView cancel = sheetButton("Annulla", false);
+        cancel.setOnClickListener(v -> d.dismiss());
+        TextView t = new TextView(this); t.setText(sheetTitle); t.setTextSize(17); t.setTypeface(SEMI);
+        t.setTextColor(TEXT); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(cancel);
+        bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (actionText != null) {
+            TextView act = sheetButton(actionText, true);
+            act.setOnClickListener(v -> { d.dismiss(); if (onAction != null) onAction.run(); });
+            bar.addView(act);
+        } else {
+            // spazio uguale ad «Annulla» per tenere il titolo centrato
+            TextView ghost = sheetButton("Annulla", false); ghost.setVisibility(View.INVISIBLE); bar.addView(ghost);
         }
+        root.addView(bar);
+        View sep = new View(this); sep.setBackgroundColor(LINE);
+        root.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2)));
+
+        int maxH = (int) (getResources().getDisplayMetrics().heightPixels * 0.86);
+        ScrollView sv = new ScrollView(this) {
+            @Override protected void onMeasure(int w, int h) {
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(maxH - dp(70), View.MeasureSpec.AT_MOST));
+            }
+        };
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        body.setPadding(dp(20), dp(6), dp(20), dp(28));
+        sv.addView(body);
+        root.addView(sv);
+
+        d.setContentView(root);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(Math.min(dp(600), getResources().getDisplayMetrics().widthPixels), WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            w.setDimAmount(DARK ? 0.55f : 0.35f);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            if (Build.VERSION.SDK_INT >= 27) w.setNavigationBarColor(CARD);
+        }
+        d.show();
+        return d;
+    }
+    /** Menu di azioni dal basso, stile iPhone: opzioni in un gruppo, «Annulla» separato. destructive = indice in rosso (-1 nessuno). */
+    void actionSheet(String[] items, Runnable[] actions, int destructive) {
+        android.app.Dialog d = new android.app.Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(10), 0, dp(10), dp(10));
+        int sheetBg = DARK ? Color.rgb(44, 44, 46) : Color.WHITE;
+        LinearLayout group = new LinearLayout(this); group.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable(); g.setColor(sheetBg); g.setCornerRadius(dp(14));
+        group.setBackground(g); group.setClipToOutline(true);
+        for (int i = 0; i < items.length; i++) {
+            final int k = i;
+            TextView o = actionRow(items[i], i == destructive ? RED : ACCENT, false);
+            o.setOnClickListener(v -> { d.dismiss(); actions[k].run(); });
+            group.addView(o);
+            if (i < items.length - 1) {
+                View sep = new View(this); sep.setBackgroundColor(LINE);
+                group.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2)));
+            }
+        }
+        root.addView(group);
+        TextView cancel = actionRow("Annulla", ACCENT, true);
+        GradientDrawable cg = new GradientDrawable(); cg.setColor(sheetBg); cg.setCornerRadius(dp(14));
+        LinearLayout cw = new LinearLayout(this); cw.setBackground(cg); cw.setClipToOutline(true);
+        cw.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
+        cancel.setOnClickListener(v -> d.dismiss());
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2); clp.topMargin = dp(8);
+        root.addView(cw, clp);
+        d.setContentView(root);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(Math.min(dp(480), getResources().getDisplayMetrics().widthPixels), WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            w.setDimAmount(DARK ? 0.55f : 0.35f);
+        }
+        d.show();
+    }
+    TextView actionRow(String s, int color, boolean bold) {
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(19); t.setTextColor(color);
+        t.setTypeface(bold ? SEMI : Typeface.DEFAULT); t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(56)); t.setClickable(true);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) t.setBackgroundResource(tv.resourceId);
+        return t;
+    }
+    TextView sheetButton(String s, boolean bold) {
+        TextView b = new TextView(this); b.setText(s); b.setTextSize(17);
+        b.setTextColor(ACCENT); b.setTypeface(bold ? BOLD : Typeface.DEFAULT);
+        b.setPadding(dp(12), dp(12), dp(12), dp(12)); b.setMinWidth(dp(84));
+        b.setGravity(bold ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setClickable(true);
+        android.util.TypedValue tv = new android.util.TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)) b.setBackgroundResource(tv.resourceId);
+        return b;
     }
     LinearLayout formLayout() { LinearLayout f = new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); return f; }
 
