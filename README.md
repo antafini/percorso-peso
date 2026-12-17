@@ -57,7 +57,8 @@ Tutti i dati sono **solo sul telefono** (database SQLite locale): nessun account
 nessun cloud, nessun tracciamento. Il backup cloud automatico di Android è
 disattivato (`allowBackup="false"`) e la chiave API dell'IA è cifrata con
 l'Android Keystore. La connessione internet serve solo per:
-controllo aggiornamenti su GitHub e, se la configuri tu, la chiamata IA via API.
+controllo aggiornamenti su GitHub e, se la configuri tu, la chiamata IA via API
+(consigli e stima delle calorie: viene inviata solo la descrizione del pasto).
 Permessi: internet, notifiche (promemoria), avvio dopo riavvio (per
 riprogrammare il promemoria). L'app non chiede il permesso di installare
 altre app: gli aggiornamenti si scaricano dal browser.
@@ -66,6 +67,11 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.3.0** — Calcolo automatico delle calorie dei pasti: pulsante "Calcola IA"
+  (stima kcal, proteine, carboidrati e grassi dalla descrizione) e pulsante
+  "Da tabella" con oltre 200 alimenti italiani (valori per 100 g, porzioni
+  tipiche, ricerca senza accenti, alimenti recenti). Configurazione guidata di
+  Google Gemini (piano gratuito) direttamente dal modulo del pasto.
 - **v1.2.0** — Nuova grafica stile iOS: colori di sistema, card bianche su
   sfondo grigio, tab bar a tutta larghezza con icone a linea disegnate in
   codice (niente più emoji), liste raggruppate con separatori, menu
@@ -105,7 +111,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.2.0.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.3.0.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

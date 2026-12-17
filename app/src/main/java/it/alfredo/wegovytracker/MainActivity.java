@@ -1098,15 +1098,28 @@ public class MainActivity extends Activity {
         f.addView(label("Data e ora")); f.addView(dateTimeField(dt));
         Spinner type = spinner(MEAL_TYPES, existing != null ? existing.type : guessMealType());
         f.addView(label("Tipo")); f.addView(type);
-        EditText descr = input("Cosa hai mangiato", existing != null ? existing.descr : "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        f.addView(label("Descrizione")); f.addView(descr);
+        EditText descr = input("Es. pasta al pomodoro 80 g, una mela", existing != null ? existing.descr : "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         EditText kcal = input("Calorie (kcal)", existing != null && existing.kcal > 0 ? "" + existing.kcal : "", InputType.TYPE_CLASS_NUMBER);
-        f.addView(label("Calorie (kcal)")); f.addView(kcal);
         EditText protein = numInput("Proteine in grammi", existing != null && existing.protein > 0 ? String.valueOf(existing.protein).replace('.', ',') : "");
-        f.addView(label("Proteine (g) — importanti durante la dieta")); f.addView(protein);
         EditText carbs = numInput("Carboidrati in grammi (facoltativo)", existing != null && existing.carbs > 0 ? String.valueOf(existing.carbs).replace('.', ',') : "");
-        f.addView(label("Carboidrati (g)")); f.addView(carbs);
         EditText fat = numInput("Grassi in grammi (facoltativo)", existing != null && existing.fat > 0 ? String.valueOf(existing.fat).replace('.', ',') : "");
+        EditText[] nutr = {kcal, protein, carbs, fat};
+        f.addView(label("Descrizione")); f.addView(descr);
+
+        TextView calcInfo = caption("");
+        calcInfo.setVisibility(View.GONE);
+        LinearLayout calcRow = row();
+        Button aiBtn = coloredBtn("Calcola IA", VIOLET, VIOLET, null);
+        aiBtn.setOnClickListener(v -> estimateMealWithAi(descr, nutr, calcInfo, aiBtn));
+        Button tableBtn = secondaryBtn("Da tabella", v -> pickFood(descr, nutr, calcInfo));
+        LinearLayout.LayoutParams lpA = new LinearLayout.LayoutParams(0, -2, 1f); lpA.rightMargin = dp(8);
+        calcRow.addView(aiBtn, lpA);
+        calcRow.addView(tableBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        f.addView(calcRow); f.addView(calcInfo);
+
+        f.addView(label("Calorie (kcal)")); f.addView(kcal);
+        f.addView(label("Proteine (g) — importanti durante la dieta")); f.addView(protein);
+        f.addView(label("Carboidrati (g)")); f.addView(carbs);
         f.addView(label("Grassi (g)")); f.addView(fat);
         int[] satiety = {existing != null ? existing.satiety : 3};
         f.addView(sliderField("Sazietà", satiety[0], 5, satiety));
@@ -1135,6 +1148,189 @@ public class MainActivity extends Activity {
         if (h < 15) return "Pranzo";
         if (h < 18) return "Spuntino";
         return "Cena";
+    }
+
+    static String fmtNum(double v) {
+        return Math.abs(v - Math.round(v)) < 0.05 ? String.valueOf(Math.round(v)) : Util.fmt1(v);
+    }
+
+    /** Scrive kcal e macro nei campi: sostituisce i valori, oppure li somma se add è vero. */
+    void setNutrition(EditText[] nutr, double[] v, boolean add) {
+        for (int i = 0; i < 4; i++) {
+            double cur = add ? Util.parseDouble(nutr[i].getText().toString(), 0) : 0;
+            double val = cur + v[i];
+            nutr[i].setText(i == 0 ? String.valueOf(Math.round(val)) : (val > 0 ? fmtNum(val) : ""));
+        }
+    }
+
+    void estimateMealWithAi(EditText descr, EditText[] nutr, TextView info, Button btn) {
+        String d = descr.getText().toString().trim();
+        if (d.isEmpty()) { toast("Scrivi prima cosa hai mangiato, con le quantità se le sai."); return; }
+        if (!aiConfigured()) { setupGeminiDialog(() -> estimateMealWithAi(descr, nutr, info, btn)); return; }
+        btn.setEnabled(false); btn.setText("Calcolo…");
+        info.setVisibility(View.VISIBLE); info.setText("Sto stimando le calorie…");
+        aiChat(prefs.getString("aiEndpoint", ""), prefs.getString("aiModel", ""), SecureStore.get(prefs, "aiKey"),
+                Foods.AI_SYSTEM_PROMPT, "Pasto: " + d, (text, err) -> {
+                    btn.setEnabled(true); btn.setText("Calcola IA");
+                    if (err != null) { info.setText(err); return; }
+                    double[] v = Foods.parseAiNutrition(text);
+                    if (v == null) { info.setText("Non sono riuscito a leggere la stima. Riprova o descrivi meglio il pasto."); return; }
+                    setNutrition(nutr, v, false);
+                    String det = Foods.parseAiDetail(text);
+                    info.setText("Stima IA: " + Math.round(v[0]) + " kcal" + (det.isEmpty() ? "" : "\n" + det)
+                            + "\nValori indicativi: controllali prima di salvare.");
+                });
+    }
+
+    static final String GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai";
+    static final String GEMINI_MODEL = "gemini-flash-latest";
+
+    /** Configurazione guidata di Google Gemini (piano gratuito): basta incollare la chiave. */
+    void setupGeminiDialog(Runnable after) {
+        LinearLayout f = formLayout();
+        f.setPadding(dp(22), dp(10), dp(22), dp(4));
+        f.addView(body("Per calcolare le calorie dentro l'app serve una chiave IA. Google Gemini la dà gratis, senza carta di credito:"));
+        f.addView(caption("1. Tocca \"Ottieni la chiave\" e accedi con il tuo account Google.\n"
+                + "2. Tocca \"Create API key\" e copia la chiave.\n"
+                + "3. Torna qui, incollala sotto e tocca Salva."));
+        f.addView(secondaryBtn("Ottieni la chiave", v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); }
+            catch (Exception e) { toast("Apri aistudio.google.com/apikey dal browser."); }
+        }));
+        EditText key = input("Incolla qui la chiave", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        f.addView(label("Chiave API")); f.addView(key);
+        f.addView(caption("La chiave resta solo sul telefono, cifrata. Il piano gratuito ha un limite di richieste al giorno; con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi."));
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Calcolo calorie con IA").setView(f)
+                .setPositiveButton("Salva", null).setNegativeButton("Annulla", null).create();
+        dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String k = key.getText().toString().trim();
+            if (k.length() < 20) { toast("Incolla la chiave copiata dal sito di Google (è lunga, inizia di solito con AIza)."); return; }
+            prefs.edit().putString("aiEndpoint", GEMINI_ENDPOINT).putString("aiModel", GEMINI_MODEL).apply();
+            SecureStore.put(prefs, "aiKey", k);
+            dlg.dismiss();
+            toast("IA configurata.");
+            if (after != null) after.run();
+        }));
+        dlg.show();
+    }
+
+    /** Scelta di un alimento dalla tabella: cerca, indica la quantità, somma ai valori del pasto. */
+    void pickFood(EditText descr, EditText[] nutr, TextView info) {
+        LinearLayout box = formLayout();
+        box.setPadding(dp(22), dp(10), dp(22), dp(4));
+        EditText search = input("Cerca (es. pasta, yogurt, mela)", "", InputType.TYPE_CLASS_TEXT);
+        LinearLayout list = formLayout();
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        box.addView(search);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, dp(360)));
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Aggiungi alimento").setView(box)
+                .setNegativeButton("Fine", null).create();
+        Runnable[] render = new Runnable[1];
+        render[0] = () -> {
+            list.removeAllViews();
+            String q = search.getText().toString();
+            List<Foods.Food> res = Foods.search(q, 60);
+            List<Foods.Food> recent = new ArrayList<>();
+            if (q.trim().isEmpty()) for (String n : prefs.getString("recentFoods", "").split("\\|")) {
+                Foods.Food rf = Foods.byName(n); if (rf != null) recent.add(rf);
+            }
+            if (res.isEmpty()) list.addView(caption("Nessun alimento trovato. Prova un'altra parola, oppure usa il calcolo con IA."));
+            String cat = null;
+            if (!recent.isEmpty()) {
+                list.addView(label("Recenti"));
+                for (Foods.Food fd : recent) list.addView(foodRow(fd, () -> askAmount(fd, dlg, descr, nutr, info, search)));
+            }
+            for (Foods.Food fd : res) {
+                if (q.trim().isEmpty() && !fd.category.equals(cat)) { cat = fd.category; list.addView(label(cat)); }
+                list.addView(foodRow(fd, () -> askAmount(fd, dlg, descr, nutr, info, search)));
+            }
+            sv.scrollTo(0, 0);
+        };
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            public void afterTextChanged(android.text.Editable e) { render[0].run(); }
+        });
+        render[0].run();
+        dlg.show();
+        if (dlg.getWindow() != null) {
+            int w = Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32));
+            dlg.getWindow().setLayout(w, WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    View foodRow(Foods.Food fd, Runnable onTap) {
+        LinearLayout r = formLayout();
+        r.setPadding(dp(4), dp(10), dp(4), dp(10));
+        TextView n = body(fd.name); n.setPadding(0, 0, 0, 0);
+        r.addView(n);
+        TextView c = caption(Math.round(fd.kcal) + " kcal per 100 " + fd.unit + "  ·  " + fd.portionLabel + " = "
+                + Math.round(fd.portion) + " " + fd.unit + " (" + Math.round(fd.kcal * fd.portion / 100) + " kcal)");
+        c.setTextSize(13); c.setPadding(0, dp(1), 0, 0);
+        r.addView(c);
+        r.setOnClickListener(v -> onTap.run());
+        r.setBackgroundResource(android.R.drawable.list_selector_background);
+        return r;
+    }
+
+    void askAmount(Foods.Food fd, AlertDialog picker, EditText descr, EditText[] nutr, TextView info, EditText search) {
+        LinearLayout f = formLayout();
+        f.setPadding(dp(22), dp(10), dp(22), dp(4));
+        f.addView(label("Quantità (" + fd.unit + ")"));
+        EditText amount = numInput("Quantità in " + fd.unit, fmtNum(fd.portion));
+        amount.setSelection(amount.length());
+        f.addView(amount);
+        TextView prev = caption("");
+        Runnable upd = () -> {
+            double[] v = fd.forAmount(Util.parseDouble(amount.getText().toString(), 0));
+            prev.setText(Math.round(v[0]) + " kcal  ·  proteine " + Util.fmt1(v[1]) + " g  ·  carboidrati "
+                    + Util.fmt1(v[2]) + " g  ·  grassi " + Util.fmt1(v[3]) + " g");
+        };
+        LinearLayout quick = row();
+        double[] mult = {0.5, 1, 2};
+        String[] names = {"½ porzione", "1 porzione", "2 porzioni"};
+        for (int i = 0; i < 3; i++) {
+            double m = mult[i];
+            Button b = secondaryBtn(names[i], v -> { amount.setText(fmtNum(fd.portion * m)); amount.setSelection(amount.length()); });
+            b.setTextSize(14); b.setMinHeight(dp(40)); b.setMinimumHeight(dp(40)); b.setPadding(dp(6), 0, dp(6), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i < 2) lp.rightMargin = dp(6);
+            quick.addView(b, lp);
+        }
+        f.addView(quick);
+        f.addView(caption(fd.portionLabel + " = " + Math.round(fd.portion) + " " + fd.unit));
+        f.addView(prev);
+        amount.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            public void afterTextChanged(android.text.Editable e) { upd.run(); }
+        });
+        upd.run();
+        new AlertDialog.Builder(this).setTitle(fd.name).setView(f)
+                .setPositiveButton("Aggiungi", (d, w) -> {
+                    double q = Util.parseDouble(amount.getText().toString(), 0);
+                    if (q <= 0) { toast("Indica una quantità maggiore di zero."); return; }
+                    setNutrition(nutr, fd.forAmount(q), true);
+                    String item = fd.name.replaceAll("\\s*\\(.*?\\)", "") + " " + fmtNum(q) + " " + fd.unit;
+                    String cur = descr.getText().toString().trim();
+                    descr.setText(cur.isEmpty() ? item : cur + ", " + item);
+                    info.setVisibility(View.VISIBLE);
+                    info.setText("Aggiunto: " + item + " (" + Math.round(fd.forAmount(q)[0]) + " kcal). Totale: "
+                            + nutr[0].getText() + " kcal.");
+                    rememberFood(fd.name);
+                    search.setText("");
+                    toast("Aggiunto: " + item + ". Puoi aggiungerne altri o toccare Fine.");
+                })
+                .setNegativeButton("Indietro", null).show();
+    }
+
+    void rememberFood(String name) {
+        List<String> r = new ArrayList<>();
+        r.add(name);
+        for (String n : prefs.getString("recentFoods", "").split("\\|"))
+            if (!n.isEmpty() && !n.equals(name) && r.size() < 6) r.add(n);
+        prefs.edit().putString("recentFoods", String.join("|", r)).apply();
     }
 
     // ---------- ALTRO ----------
@@ -1303,13 +1499,27 @@ public class MainActivity extends Activity {
         // ---- modalità API opzionale ----
         LinearLayout api = card();
         api.addView(heading("IA integrata via API (opzionale)"));
-        api.addView(caption("Se hai una chiave di un servizio compatibile OpenAI, l'app può chiedere il consiglio direttamente. La chiave resta solo sul telefono e le chiamate possono avere un costo secondo il tuo piano. Nessuna chiave è inclusa nell'app."));
+        api.addView(caption("Se hai una chiave di un servizio compatibile OpenAI, l'app può chiedere il consiglio e calcolare le calorie dei pasti direttamente. Google Gemini ha un piano gratuito: tocca il pulsante qui sotto. La chiave resta solo sul telefono e le chiamate possono avere un costo secondo il tuo piano. Nessuna chiave è inclusa nell'app."));
         EditText endpoint = input("Endpoint (es. https://api.openai.com/v1)", prefs.getString("aiEndpoint", "https://api.openai.com/v1"), InputType.TYPE_TEXT_VARIATION_URI);
         api.addView(label("Endpoint base URL")); api.addView(endpoint);
         EditText model = input("Modello (es. gpt-4o-mini)", prefs.getString("aiModel", ""), InputType.TYPE_CLASS_TEXT);
         api.addView(label("Modello")); api.addView(model);
         EditText key = input("Chiave API", SecureStore.get(prefs, "aiKey"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         api.addView(label("Chiave API (salvata solo sul telefono)")); api.addView(key);
+        api.addView(coloredBtn("Usa Google Gemini (gratis)", TEAL, TEAL, v -> {
+            endpoint.setText(GEMINI_ENDPOINT);
+            model.setText(GEMINI_MODEL);
+            new AlertDialog.Builder(this).setTitle("Google Gemini gratis")
+                    .setMessage("1. Apri aistudio.google.com/apikey e accedi con il tuo account Google.\n"
+                            + "2. Tocca \"Create API key\" e copia la chiave.\n"
+                            + "3. Incollala nel campo Chiave API qui sotto e tocca Salva impostazioni IA.\n\n"
+                            + "Il piano gratuito ha un limite di richieste al giorno. Nota: con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi.")
+                    .setPositiveButton("Apri il sito", (d, w) -> {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))); }
+                        catch (Exception e) { toast("Apri aistudio.google.com/apikey dal browser."); }
+                    })
+                    .setNegativeButton("OK", null).show();
+        }));
         TextView answer = body("");
         api.addView(secondaryBtn("Salva impostazioni IA", v -> {
             String ep = endpoint.getText().toString().trim();
@@ -1338,8 +1548,14 @@ public class MainActivity extends Activity {
         return url != null && url.trim().toLowerCase(Locale.ROOT).startsWith("https://");
     }
 
-    void askAiApi(String endpoint, String model, String key, String userText, TextView answer) {
-        if (!isHttps(endpoint)) { answer.setText("Endpoint non sicuro: usa un indirizzo https://."); return; }
+    static final String ADVICE_SYSTEM_PROMPT =
+            "Sei un assistente che dà consigli generali e pratici su alimentazione e abitudini a una persona a dieta che segue una terapia settimanale prescritta dal medico. Rispondi in italiano, in modo concreto e breve. Non fare diagnosi, non consigliare di modificare dose o farmaco, non sostituirti al medico: per sintomi importanti, effetti collaterali o dubbi sulla dose rimanda sempre al medico. Se i dati mostrano qualcosa di preoccupante, consiglia di parlarne con il medico.";
+
+    interface AiResult { void done(String text, String error); }
+
+    /** Chiamata chat compatibile OpenAI in background; il risultato arriva sul thread UI. */
+    void aiChat(String endpoint, String model, String key, String system, String userText, AiResult cb) {
+        if (!isHttps(endpoint)) { cb.done(null, "Endpoint non sicuro: usa un indirizzo https://."); return; }
         new Thread(() -> {
             try {
                 String base = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
@@ -1353,8 +1569,7 @@ public class MainActivity extends Activity {
                 JSONObject payload = new JSONObject();
                 payload.put("model", model);
                 JSONArray msgs = new JSONArray();
-                msgs.put(new JSONObject().put("role", "system").put("content",
-                        "Sei un assistente che dà consigli generali e pratici su alimentazione e abitudini a una persona a dieta che segue una terapia settimanale prescritta dal medico. Rispondi in italiano, in modo concreto e breve. Non fare diagnosi, non consigliare di modificare dose o farmaco, non sostituirti al medico: per sintomi importanti, effetti collaterali o dubbi sulla dose rimanda sempre al medico. Se i dati mostrano qualcosa di preoccupante, consiglia di parlarne con il medico."));
+                msgs.put(new JSONObject().put("role", "system").put("content", system));
                 msgs.put(new JSONObject().put("role", "user").put("content", userText));
                 payload.put("messages", msgs);
                 try (OutputStream os = c.getOutputStream()) { os.write(payload.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -1362,17 +1577,30 @@ public class MainActivity extends Activity {
                 InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
                 String body = in != null ? UpdateChecker.readAll(in) : "";
                 if (code < 200 || code >= 300) {
-                    runOnUiThread(() -> answer.setText("Errore dal servizio IA (codice " + code + "). Controlla chiave, modello ed endpoint, oppure riprova più tardi."));
+                    String msg = code == 429
+                            ? "Troppe richieste o limite gratuito raggiunto (codice 429). Riprova tra qualche minuto."
+                            : "Errore dal servizio IA (codice " + code + "). Controlla chiave, modello ed endpoint, oppure riprova più tardi.";
+                    runOnUiThread(() -> cb.done(null, msg));
                     return;
                 }
                 JSONObject resp = new JSONObject(body);
                 String text = resp.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
-                runOnUiThread(() -> answer.setText(text.isEmpty() ? "Il servizio non ha restituito una risposta." : text));
+                runOnUiThread(() -> cb.done(text, text.isEmpty() ? "Il servizio non ha restituito una risposta." : null));
             } catch (Exception e) {
-                runOnUiThread(() -> answer.setText("Richiesta non riuscita: verifica connessione, endpoint e chiave, poi riprova."));
+                runOnUiThread(() -> cb.done(null, "Richiesta non riuscita: verifica connessione, endpoint e chiave, poi riprova."));
             }
         }).start();
     }
+
+    void askAiApi(String endpoint, String model, String key, String userText, TextView answer) {
+        aiChat(endpoint, model, key, ADVICE_SYSTEM_PROMPT, userText, (text, err) -> answer.setText(err != null ? err : text));
+    }
+
+    boolean aiConfigured() {
+        return !prefs.getString("aiEndpoint", "").trim().isEmpty() && !prefs.getString("aiModel", "").trim().isEmpty()
+                && !SecureStore.get(prefs, "aiKey").isEmpty();
+    }
+
 
     /** Riepilogo strutturato degli ultimi N giorni, pronto da inviare a Muse. */
     String buildSummary(int days, String question) {

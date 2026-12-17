@@ -36,6 +36,21 @@ public class UtilTest {
         double[] ma = Util.movingAverage(java.util.Arrays.asList("2026-12-01", "2026-12-02", "2026-12-10"),
                 java.util.Arrays.asList(100.0, 98.0, 95.0), 7);
         assertTrue(ma[0] == 100 && ma[1] == 99 && ma[2] == 95, "media mobile 7 giorni");
+        // Tabella alimenti e lettura della stima IA
+        assertTrue(Foods.all().size() > 150, "tabella alimenti caricata");
+        assertTrue(Foods.search("caffe", 10).get(0).name.equals("Caffè espresso"), "ricerca senza accenti");
+        assertTrue(Foods.search("pollo", 10).get(0).name.startsWith("Petto di pollo"), "ricerca per parola");
+        assertTrue(Foods.search("yogurt greco", 10).size() == 2, "ricerca con più parole");
+        assertTrue(Foods.search("xyzzy", 10).isEmpty(), "ricerca senza risultati");
+        double[] pa = Foods.byName("Pasta di semola (cruda)").forAmount(80);
+        assertTrue(Math.round(pa[0]) == 282 && Math.abs(pa[1] - 10) < 1e-9, "pasta 80 g");
+        for (Foods.Food f : Foods.all()) assertTrue(f.kcal >= 0 && f.portion > 0 && !f.category.isEmpty(), "dati validi: " + f.name);
+        double[] ai = Foods.parseAiNutrition("Ecco la stima:\n```json\n{\"kcal\": 650, \"proteine\": 32.5, \"carboidrati\": \"80\", \"grassi\": 21,\n \"dettaglio\": \"Pasta 80 g: 280 kcal\\nPollo: 170 kcal\"}\n```");
+        assertTrue(ai != null && ai[0] == 650 && ai[1] == 32.5 && ai[2] == 80 && ai[3] == 21, "risposta IA letta");
+        assertTrue(Foods.parseAiDetail("{\"dettaglio\": \"Pasta 80 g: 280 kcal\\nPollo\"}").equals("Pasta 80 g: 280 kcal\nPollo"), "dettaglio IA");
+        double[] en = Foods.parseAiNutrition("{\"calories\": 420, \"protein\": 20, \"carbs\": 50, \"fat\": 12}");
+        assertTrue(en != null && en[0] == 420 && en[3] == 12, "risposta IA in inglese");
+        assertTrue(Foods.parseAiNutrition("Non so stimare questo pasto.") == null, "risposta IA senza numeri");
         System.out.println("UtilTest: tutti i test superati");
     }
     static void assertTrue(boolean cond, String name) {
