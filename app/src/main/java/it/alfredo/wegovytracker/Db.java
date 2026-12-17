@@ -127,7 +127,7 @@ public class Db extends SQLiteOpenHelper {
     // ---- export / import JSON ----
     public String exportJson() throws Exception {
         JSONObject root = new JSONObject();
-        root.put("app", "Percorso Peso"); root.put("exportedAt", Util.nowDateTime());
+        root.put("app", "Forma"); root.put("exportedAt", Util.nowDateTime());
         JSONArray w = new JSONArray();
         for (Weight x : weights()) w.put(new JSONObject().put("date", x.date).put("kg", x.kg).put("note", nz(x.note)));
         root.put("weights", w);
@@ -180,7 +180,7 @@ public class Db extends SQLiteOpenHelper {
         if (root.optJSONArray("weights") == null && root.optJSONArray("injections") == null
                 && root.optJSONArray("meals") == null && root.optJSONArray("symptoms") == null
                 && root.optJSONArray("water") == null)
-            throw new IllegalArgumentException("Il file non sembra un backup di Percorso Peso.");
+            throw new IllegalArgumentException("Il file non sembra un backup di Forma.");
         checkDates(root.optJSONArray("weights"), "date", false, "peso");
         checkDates(root.optJSONArray("injections"), "datetime", true, "iniezione");
         checkDates(root.optJSONArray("meals"), "datetime", true, "pasto");

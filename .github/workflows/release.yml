@@ -100,7 +100,7 @@ jobs:
         if: steps.tag.outputs.go == 'true'
         run: |
           NOTES=".github/release-notes/${TAG}.md"
-          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Percorso Peso ${TAG}" > notes.md; fi
+          if [ -f "$NOTES" ]; then cp "$NOTES" notes.md; else echo "Forma ${TAG}" > notes.md; fi
 
       - name: Pubblica la release con l'APK
         if: steps.tag.outputs.go == 'true'
@@ -119,7 +119,7 @@ jobs:
             # fino a 4 tentativi: l'API di GitHub ogni tanto risponde 500
             for i in 1 2 3 4; do
               gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
-                --title "Percorso Peso $TAG" --notes-file notes.md --latest && break
+                --title "Forma $TAG" --notes-file notes.md --latest && break
               if [ "$i" = 4 ]; then exit 1; fi
               echo "Tentativo $i non riuscito, riprovo tra $((i * 20)) s"; sleep $((i * 20))
               gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \

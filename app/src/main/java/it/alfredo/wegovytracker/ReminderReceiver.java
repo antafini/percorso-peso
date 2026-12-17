@@ -26,7 +26,7 @@ public class ReminderReceiver extends BroadcastReceiver {
             Notification n = new Notification.Builder(ctx, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle("Oggi è il giorno dell'iniezione")
-                    .setContentText("Apri Percorso Peso per registrarla.")
+                    .setContentText("Apri Forma per registrarla.")
                     .setContentIntent(pi).setAutoCancel(true).build();
             try { nm.notify(42, n); } catch (SecurityException ignored) { }
         }

@@ -56,7 +56,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Percorso Peso — diario personale locale per dieta e terapia settimanale.
+ * Forma — diario personale locale per dieta e terapia settimanale.
  * Singola Activity, viste programmatiche, nessuna dipendenza esterna.
  */
 public class MainActivity extends Activity {
@@ -149,6 +149,11 @@ public class MainActivity extends Activity {
         String tab = i.getStringExtra(WeeklyReceiver.EXTRA_TAB);
         if (tab != null) currentTab = tab;
         if (i.getBooleanExtra(WeeklyReceiver.EXTRA_WEEK, false)) weekReviewPending = true;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        UpdateChecker.resumePendingInstall(this);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -1322,10 +1327,10 @@ public class MainActivity extends Activity {
                 .setItems(new String[]{"Scatta una foto", "Scegli dalla galleria"}, (d, which) -> {
                     if (which == 0) {
                         Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-                        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, PhotoProvider.URI);
-                        i.setClipData(ClipData.newRawUri("foto", PhotoProvider.URI));
+                        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, FileShareProvider.PHOTO_URI);
+                        i.setClipData(ClipData.newRawUri("foto", FileShareProvider.PHOTO_URI));
                         i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        PhotoProvider.file(this).delete();
+                        FileShareProvider.photoFile(this).delete();
                         try { startActivityForResult(i, REQ_PHOTO_CAMERA); }
                         catch (Exception e) { toast("Nessuna app fotocamera disponibile: scegli una foto dalla galleria."); }
                     } else {
@@ -1701,7 +1706,7 @@ public class MainActivity extends Activity {
         addGroup(menu);
         LinearLayout c = card();
         c.addView(heading("Informazioni"));
-        c.addView(body("Percorso Peso v" + BuildConfig.VERSION_NAME + " — diario personale, dati solo sul telefono."));
+        c.addView(body("Forma v" + BuildConfig.VERSION_NAME + " — diario personale, dati solo sul telefono."));
         c.addView(caption("Questa app non sostituisce il parere del medico. Per dose, sintomi importanti o dubbi sulla terapia, rivolgiti al tuo medico."));
         content.addView(c);
     }
@@ -2035,7 +2040,7 @@ public class MainActivity extends Activity {
         String from = Util.addDays(today, -(days - 1));
         StringBuilder sb = new StringBuilder();
         sb.append("Sto seguendo una dieta e una terapia settimanale con Wegovy prescritta dal medico. ");
-        sb.append("Ecco il riepilogo degli ultimi ").append(days).append(" giorni (").append(Util.fmtDate(from)).append(" – ").append(Util.fmtDate(today)).append(") dalla mia app Percorso Peso.\n\n");
+        sb.append("Ecco il riepilogo degli ultimi ").append(days).append(" giorni (").append(Util.fmtDate(from)).append(" – ").append(Util.fmtDate(today)).append(") dalla mia app Forma (diario peso e dieta).\n\n");
 
         List<Db.Weight> weights = db.weights();
         if (!weights.isEmpty()) {
@@ -2202,18 +2207,14 @@ public class MainActivity extends Activity {
         settingCards.add(rem);
 
         LinearLayout gh = card();
-        gh.addView(heading("Aggiornamenti da GitHub"));
-        gh.addView(caption("Repository pubblico dove pubblichi le release (tag vX.Y.Z con APK allegato). Lascia vuoto per disattivare il controllo automatico."));
-        EditText owner = input("Proprietario GitHub (es. antafini)", prefs.getString("ghOwner", "antafini"), InputType.TYPE_CLASS_TEXT);
-        gh.addView(label("Proprietario (owner)")); gh.addView(owner);
-        EditText repo = input("Repository (es. percorso-peso)", prefs.getString("ghRepo", "percorso-peso"), InputType.TYPE_CLASS_TEXT);
-        gh.addView(label("Repository")); gh.addView(repo);
-        gh.addView(primaryBtn("Salva e controlla aggiornamenti", v -> {
-            prefs.edit().putString("ghOwner", owner.getText().toString().trim())
-                    .putString("ghRepo", repo.getText().toString().trim()).apply();
-            new UpdateChecker(this).check(true);
-        }));
-        gh.addView(secondaryBtn("Controlla aggiornamenti ora", v -> new UpdateChecker(this).check(true)));
+        gh.addView(heading("Aggiornamenti app"));
+        gh.addView(caption("Versione installata: " + BuildConfig.VERSION_NAME + ". Quando esce una versione nuova te lo dice l'app: tocchi «Aggiorna» e si installa da sola."));
+        Switch auto = new Switch(this);
+        auto.setText("Controlla da solo all'apertura");
+        auto.setChecked(prefs.getBoolean("autoUpdateCheck", true));
+        auto.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("autoUpdateCheck", on).apply());
+        gh.addView(auto);
+        gh.addView(primaryBtn("Controlla aggiornamenti", v -> new UpdateChecker(this).check(true)));
         settingCards.add(gh);
 
         LinearLayout backup = card();
@@ -2299,8 +2300,8 @@ public class MainActivity extends Activity {
 
         LinearLayout about = card();
         about.addView(heading("Informazioni"));
-        about.addView(caption("Percorso Peso — versione " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"));
-        about.addView(caption("Diario personale locale: nessun account, nessun cloud, nessun tracciamento. La connessione serve solo per il controllo aggiornamenti GitHub e, se la configuri tu, per l'IA via API."));
+        about.addView(caption("Forma — versione " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"));
+        about.addView(caption("Diario personale locale: nessun account, nessun cloud, nessun tracciamento. La connessione serve solo per controllare gli aggiornamenti e, se la configuri tu, per l'IA."));
         about.addView(caption("⚕️ Questa app è un diario personale e non sostituisce il parere del medico. Dose e terapia vanno seguite secondo le indicazioni del tuo medico; per sintomi importanti o dubbi, contattalo."));
         settingCards.add(about);
         addGrid(settingCards, 2);
@@ -2326,7 +2327,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_PHOTO_CAMERA) {
-            if (result == RESULT_OK && PhotoProvider.file(this).length() > 0) deliverPhoto(PhotoProvider.URI);
+            if (result == RESULT_OK && FileShareProvider.photoFile(this).length() > 0) deliverPhoto(FileShareProvider.PHOTO_URI);
             else pendingPhoto = null;
             return;
         }

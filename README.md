@@ -71,6 +71,8 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.5.0** — L'app si chiama **Forma**, con nuova icona. Aggiornamenti gestiti dentro
+  l'app: «Aggiorna» scarica, verifica la firma e apre l'installer (nessun browser).
 - **v1.4.0** — Nuova Home (data e saluto, card peso con mini grafico, anelli di
   oggi per calorie/proteine/acqua, azioni rapide, conto alla rovescia
   dell'iniezione). Foto del piatto → calorie con l'IA. Pasti preferiti e
@@ -134,7 +136,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.4.0.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.5.0.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play
