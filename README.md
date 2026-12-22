@@ -71,6 +71,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.6.1** — In Pasti, «Aggiungi pasto» e i pulsanti dell'acqua sono in alto, prima dell'elenco dei pasti.
 - **v1.6.0** — Nuovo stile «Discesa» in tutta l'app: testate colorate con un numero grande e il paesaggio disegnato dai tuoi dati (la curva del peso, le calorie dei pasti, i gradini della dose, il livello dell'acqua), carattere Gabarito, tema scuro prugna, finestre e menu nello stesso stile.
 - **v1.5.5** — Versione di prova per l'aggiornamento dall'app; in Pasti «Dettagli» dell'acqua diventa «Storico».
 - **v1.5.4** — Aggiornamenti di nuovo installati direttamente dall'app: niente file nei
@@ -148,7 +149,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.6.0.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.6.1.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

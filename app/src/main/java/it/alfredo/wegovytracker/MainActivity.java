@@ -1273,15 +1273,17 @@ public class MainActivity extends Activity {
         else hero(SKY_MEALS, left >= 0 ? "Per oggi restano" : "Oltre l’obiettivo di oggi", Math.abs(left) + "", "kcal",
                 kcal + " su " + (int) kcalGoal + ", " + prot, mealSteps(todays, kcalGoal), 136);
 
+        // prima quello che si usa più spesso: aggiungere un pasto e l'acqua
+        content.addView(primaryBtn("Aggiungi pasto", v -> mealForm(null)));
+        addWaterCard();
+        content.addView(heading("Pasti di oggi"));
         List<View> items = new ArrayList<>();
         for (int i = todays.size() - 1; i >= 0; i--) items.add(mealRow(todays.get(i)));
         addGroup(items);
         if (items.isEmpty()) {
             TextView none = caption(all.isEmpty() ? "Nessun pasto registrato: comincia dal prossimo." : "Oggi non hai ancora registrato pasti.");
-            none.setPadding(0, dp(2), 0, dp(12)); content.addView(none);
+            none.setPadding(0, dp(2), 0, dp(24)); content.addView(none);
         }
-        content.addView(primaryBtn("Aggiungi pasto", v -> mealForm(null)));
-        addWaterCard();
         addFavoritesSection();
         addWeekNutritionCard(kcalGoal, protGoal);
         // giorni precedenti, dal più recente
