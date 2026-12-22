@@ -86,7 +86,7 @@ public class UpdateChecker {
         if (activity.isFinishing()) return;
         String ver = tag.startsWith("v") ? tag.substring(1) : tag;
         String msg = "È pronta la versione " + ver + " (hai la " + BuildConfig.VERSION_NAME + ")";
-        if (size > 0) msg += String.format(java.util.Locale.ITALY, " · %.1f MB", size / 1048576.0);
+        if (size > 0) msg += String.format(java.util.Locale.ITALY, ", %.1f MB", size / 1048576.0);
         msg += ".";
         String clean = cleanNotes(notes);
         if (!clean.isEmpty()) msg += "\n\nNovità:\n" + clean;

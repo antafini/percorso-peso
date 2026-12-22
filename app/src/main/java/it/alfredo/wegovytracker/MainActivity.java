@@ -60,33 +60,38 @@ import java.util.Map;
  * Singola Activity, viste programmatiche, nessuna dipendenza esterna.
  */
 public class MainActivity extends Activity {
-    // palette colori di sistema iOS: valori impostati da applyPalette() (chiaro o scuro)
-    static int BG, CARD, CARD2, TEXT, MUTED, ACCENT, ACCENT_DARK, TEAL, ACCENT2, WARN, VIOLET,
-            CORAL, WEIGHT, GREEN, RED, LINE, CHEVRON, TAB_INACTIVE, BAR;
+    // palette "Discesa": valori impostati da applyPalette() (chiaro o scuro)
+    static int BG, CARD, CARD2, TEXT, MUTED, ACCENT, ACCENT2, WARN, VIOLET,
+            CORAL, WEIGHT, GREEN, RED, LINE, CHEVRON,
+            SKY_WEIGHT, SKY_MEALS, SKY_INJ, SKY_WATER, SKY_MORE, LINE_MEALS, LINE_WATER;
     static boolean DARK;
     static { applyPalette(false); }
 
-    /** Imposta i colori di sistema iOS nella variante chiara o scura. */
+    /** Imposta i colori dell'app nella variante chiara o scura. */
     static void applyPalette(boolean dark) {
         DARK = dark;
         if (!dark) {
-            BG = Color.rgb(242, 242, 247); CARD = Color.WHITE; CARD2 = Color.rgb(238, 238, 240);
-            TEXT = Color.rgb(28, 28, 30); MUTED = Color.rgb(138, 138, 142);
-            ACCENT = Color.rgb(0, 122, 255); ACCENT_DARK = Color.rgb(0, 98, 204);
-            TEAL = Color.rgb(48, 176, 199); ACCENT2 = Color.rgb(50, 173, 230); WARN = Color.rgb(255, 149, 0);
-            VIOLET = Color.rgb(88, 86, 214); CORAL = Color.rgb(255, 45, 85); WEIGHT = Color.rgb(175, 82, 222);
-            GREEN = Color.rgb(52, 199, 89); RED = Color.rgb(255, 59, 48);
-            LINE = Color.rgb(198, 198, 200); CHEVRON = Color.rgb(196, 196, 199);
-            TAB_INACTIVE = Color.rgb(153, 153, 158); BAR = Color.rgb(249, 249, 249);
+            BG = Color.WHITE; CARD = Color.WHITE; CARD2 = Color.rgb(243, 236, 244);
+            TEXT = Color.rgb(43, 15, 51); MUTED = Color.rgb(111, 90, 117);
+            ACCENT = Color.rgb(122, 35, 137);
+            ACCENT2 = Color.rgb(21, 131, 199); WARN = Color.rgb(194, 24, 91);
+            VIOLET = Color.rgb(122, 35, 137); CORAL = Color.rgb(232, 67, 46); WEIGHT = Color.rgb(122, 35, 137);
+            GREEN = Color.rgb(24, 128, 66); RED = Color.rgb(200, 38, 28);
+            LINE = Color.rgb(236, 226, 238); CHEVRON = Color.rgb(176, 158, 182);
+            SKY_WEIGHT = Color.rgb(255, 148, 104); SKY_MEALS = Color.rgb(255, 198, 63);
+            SKY_INJ = Color.rgb(255, 166, 186); SKY_WATER = Color.rgb(196, 231, 252); SKY_MORE = Color.rgb(214, 190, 240);
+            LINE_MEALS = CORAL; LINE_WATER = Color.rgb(92, 184, 240);
         } else {
-            BG = Color.BLACK; CARD = Color.rgb(28, 28, 30); CARD2 = Color.rgb(44, 44, 46);
-            TEXT = Color.WHITE; MUTED = Color.rgb(152, 152, 159);
-            ACCENT = Color.rgb(10, 132, 255); ACCENT_DARK = Color.rgb(64, 156, 255);
-            TEAL = Color.rgb(64, 200, 224); ACCENT2 = Color.rgb(100, 210, 255); WARN = Color.rgb(255, 159, 10);
-            VIOLET = Color.rgb(94, 92, 230); CORAL = Color.rgb(255, 55, 95); WEIGHT = Color.rgb(191, 90, 242);
-            GREEN = Color.rgb(48, 209, 88); RED = Color.rgb(255, 69, 58);
-            LINE = Color.rgb(56, 56, 58); CHEVRON = Color.rgb(90, 90, 94);
-            TAB_INACTIVE = Color.rgb(125, 125, 130); BAR = Color.rgb(22, 22, 23);
+            BG = Color.rgb(23, 11, 28); CARD = Color.rgb(37, 21, 43); CARD2 = Color.rgb(54, 34, 61);
+            TEXT = Color.rgb(251, 241, 247); MUTED = Color.rgb(185, 163, 191);
+            ACCENT = Color.rgb(255, 148, 104);
+            ACCENT2 = Color.rgb(77, 181, 242); WARN = Color.rgb(255, 143, 171);
+            VIOLET = Color.rgb(201, 139, 218); CORAL = Color.rgb(255, 106, 77); WEIGHT = Color.rgb(255, 148, 104);
+            GREEN = Color.rgb(102, 214, 142); RED = Color.rgb(255, 118, 107);
+            LINE = Color.rgb(55, 36, 62); CHEVRON = Color.rgb(125, 104, 132);
+            SKY_WEIGHT = Color.rgb(90, 29, 103); SKY_MEALS = Color.rgb(104, 64, 0);
+            SKY_INJ = Color.rgb(112, 24, 64); SKY_WATER = Color.rgb(12, 62, 96); SKY_MORE = Color.rgb(62, 44, 112);
+            LINE_MEALS = Color.rgb(255, 198, 63); LINE_WATER = Color.rgb(31, 122, 178);
         }
     }
 
@@ -98,8 +103,10 @@ public class MainActivity extends Activity {
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
-    static final Typeface SEMI = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    // Gabarito (res/font): caricato all'avvio da loadFonts(), con i caratteri di sistema come riserva
+    static Typeface REG = Typeface.DEFAULT;
+    static Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
+    static Typeface SEMI = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     static final String[] SITES = {"Addome sinistra", "Addome destra", "Coscia sinistra", "Coscia destra", "Braccio sinistro", "Braccio destro"};
     static final String[] MEAL_TYPES = {"Colazione", "Pranzo", "Cena", "Spuntino"};
@@ -139,6 +146,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString("aiModel", GEMINI_MODEL).apply();
         if (saved != null) currentTab = saved.getString("tab", "home");
         else readLaunchIntent(getIntent());
+        loadFonts();
         buildUI();
         showTab(currentTab);
         ReminderReceiver.schedule(this);
@@ -180,37 +188,49 @@ public class MainActivity extends Activity {
         scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
         scrollView.setVerticalScrollBarEnabled(false);
+        // la pagina: testata a tutta larghezza (il "paesaggio") e sotto il contenuto con i margini
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        heroBox = new LinearLayout(this);
+        heroBox.setOrientation(LinearLayout.VERTICAL);
+        page.addView(heroBox, new LinearLayout.LayoutParams(-1, -2));
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int pad = exp ? 32 : 16;
-        content.setPadding(dp(pad), dp(exp ? 28 : 18), dp(pad), dp(28));
-        scrollView.addView(content, new ViewGroup.LayoutParams(-1, -2));
+        content.setPadding(dp(side()), dp(14), dp(side()), dp(28));
+        page.addView(content, new LinearLayout.LayoutParams(-1, -2));
+        scrollView.addView(page, new ViewGroup.LayoutParams(-1, -2));
+        scrollView.setOnScrollChangeListener((v, x, y, ox, oy) -> paintStatusBar());
         navBar = new LinearLayout(this);
+        navBar.setBackgroundColor(BG);
         if (exp) {
             navBar.setOrientation(LinearLayout.VERTICAL);
             navBar.setPadding(dp(12), dp(28), dp(12), dp(28));
-            navBar.setBackgroundColor(BAR);
-            root.addView(navBar, new LinearLayout.LayoutParams(dp(104), -1));
-            View vline = new View(this); vline.setBackgroundColor(LINE);
-            root.addView(vline, new LinearLayout.LayoutParams(Math.max(1, dp(1) / 2), -1));
+            root.addView(navBar, new LinearLayout.LayoutParams(dp(RAIL), -1));
             root.addView(scrollView, new LinearLayout.LayoutParams(0, -1, 1f));
         } else {
             navBar.setOrientation(LinearLayout.HORIZONTAL);
             navBar.setGravity(Gravity.CENTER_VERTICAL);
-            navBar.setBackgroundColor(BAR);
-            navBar.setPadding(dp(4), dp(2), dp(4), dp(6));
+            navBar.setPadding(dp(8), dp(6), dp(8), dp(8));
             root.addView(scrollView, new LinearLayout.LayoutParams(-1, 0, 1f));
-            View hline = new View(this); hline.setBackgroundColor(LINE);
-            root.addView(hline, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2)));
+            root.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
             root.addView(navBar, new LinearLayout.LayoutParams(-1, -2));
         }
-        getWindow().setStatusBarColor(BG);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
-        getWindow().setNavigationBarColor(BAR);
+        getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(DARK ? 0
                 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         setContentView(root);
     }
+
+    static final int RAIL = 104;
+    /** Margine laterale del contenuto, in dp. */
+    int side() { return expanded() ? 40 : 24; }
+    /** La barra di stato continua il cielo della testata; scorrendo oltre prende il colore della pagina. */
+    void paintStatusBar() {
+        boolean inSky = scrollView.getScrollY() < heroTextBottom;
+        getWindow().setStatusBarColor(inSky ? skyColor : BG);
+    }
+    View divider() { View v = new View(this); v.setBackgroundColor(LINE); return v; }
 
     @Override public void onConfigurationChanged(Configuration cfg) {
         super.onConfigurationChanged(cfg);
@@ -235,38 +255,25 @@ public class MainActivity extends Activity {
     void buildNav() {
         navBar.removeAllViews();
         boolean exp = expanded();
-        if (exp) {
-            TextView logo = new TextView(this);
-            logo.setText("PP"); logo.setTextSize(16); logo.setGravity(Gravity.CENTER);
-            logo.setTypeface(BOLD); logo.setTextColor(Color.WHITE);
-            GradientDrawable lg = new GradientDrawable();
-            lg.setCornerRadius(dp(12)); lg.setColor(WEIGHT);
-            logo.setBackground(lg);
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(48), dp(48));
-            llp.gravity = Gravity.CENTER_HORIZONTAL; llp.bottomMargin = dp(24);
-            navBar.addView(logo, llp);
-        }
         String[][] tabs = {{"home", "home", "Home"}, {"peso", "scale", "Peso"}, {"iniezioni", "syringe", "Iniezioni"}, {"pasti", "meal", "Pasti"}, {"altro", "more", "Altro"}};
         for (String[] t : tabs) {
             boolean active = t[0].equals(currentTab) || t[0].equals(parentTab(currentTab));
-            int col = active ? ACCENT : TAB_INACTIVE;
+            int col = active ? TEXT : MUTED;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(2), dp(exp ? 10 : 7), dp(2), dp(exp ? 10 : 4));
-            if (exp && active) {
-                GradientDrawable g = new GradientDrawable();
-                g.setColor(tint(ACCENT, 26)); g.setCornerRadius(dp(12));
-                item.setBackground(g);
-            }
-            IconView icon = new IconView(this, t[1], col);
-            item.addView(icon, new LinearLayout.LayoutParams(dp(exp ? 28 : 26), dp(exp ? 28 : 26)));
+            item.setPadding(0, dp(exp ? 10 : 4), 0, dp(exp ? 10 : 2));
+            android.widget.FrameLayout pill = new android.widget.FrameLayout(this);
+            if (active) pill.setBackground(round(CARD2, 16));
+            pill.addView(new IconView(this, t[1], col), new android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+            item.addView(pill, new LinearLayout.LayoutParams(dp(54), dp(32)));
             TextView lab = new TextView(this);
-            lab.setText(t[2]); lab.setTextSize(exp ? 12 : 10.5f); lab.setGravity(Gravity.CENTER);
-            lab.setTextColor(col); lab.setTypeface(SEMI);
+            lab.setText(t[2]); lab.setTextSize(12); lab.setGravity(Gravity.CENTER); lab.setSingleLine(true);
+            lab.setTextColor(col); lab.setTypeface(active ? BOLD : REG);
             lab.setPadding(0, dp(2), 0, 0);
             item.addView(lab);
             final String tab = t[0];
+            item.setSelected(active);
             item.setOnClickListener(v -> showTab(tab));
             LinearLayout.LayoutParams lp = exp
                     ? new LinearLayout.LayoutParams(-1, -2)
@@ -295,6 +302,7 @@ public class MainActivity extends Activity {
     void showTab(String tab) {
         currentTab = tab;
         buildNav();
+        heroBox.removeAllViews();
         content.removeAllViews();
         switch (tab) {
             case "peso": screenPeso(); break;
@@ -308,100 +316,184 @@ public class MainActivity extends Activity {
             case "impostazioni": currentTab = "altro"; screenAltro(); break;
             default: screenHome();
         }
+        applyFont(heroBox); applyFont(content);
         if (scrollView != null) scrollView.scrollTo(0, 0);
+        paintStatusBar();
     }
 
-    // ---------- helper UI (stile iOS) ----------
-    TextView title(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(expanded() ? 36 : 34);
-        t.setTypeface(BOLD); t.setTextColor(TEXT); t.setLetterSpacing(-0.01f);
-        t.setPadding(dp(4), dp(2), 0, 0); return t;
-    }
-    LinearLayout header(String s, String sub) {
+    // ---------- testata "paesaggio" ----------
+    LinearLayout heroBox;
+    int skyColor = BG, heroTextBottom;
+
+    /**
+     * Testata a tutta larghezza: cielo colorato con riga piccola, numero grande e nota,
+     * poi la zona del paesaggio, il cui terreno diventa lo sfondo della pagina.
+     */
+    void hero(int sky, String small, String number, String unit, String sub, View zone, int zoneDp) {
+        skyColor = sky;
         LinearLayout h = new LinearLayout(this); h.setOrientation(LinearLayout.VERTICAL);
-        h.addView(title(s));
-        TextView st = new TextView(this); st.setText(sub); st.setTextSize(15);
-        st.setTextColor(MUTED); st.setPadding(dp(4), dp(2), 0, dp(18));
-        h.addView(st); return h;
+        h.setBackgroundColor(sky);
+        LinearLayout txt = new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL);
+        txt.setPadding(dp(side()), dp(expanded() ? 24 : 12), dp(side()), 0);
+        String parent = parentTab(currentTab);
+        if (parent != null) txt.addView(backLink(parent));
+        if (small != null) {
+            TextView s = new TextView(this); s.setText(small); s.setTextSize(17); s.setTypeface(SEMI); s.setTextColor(TEXT);
+            txt.addView(s);
+        }
+        txt.addView(heroNumber(number, unit));
+        if (sub != null) {
+            TextView s = new TextView(this); s.setText(sub); s.setTextSize(16); s.setTextColor(TEXT);
+            s.setPadding(0, dp(4), 0, 0);
+            txt.addView(s);
+        }
+        h.addView(txt);
+        h.addView(zone, new LinearLayout.LayoutParams(-1, dp(zoneDp)));
+        heroTextBottom = Integer.MAX_VALUE;
+        txt.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> heroTextBottom = b);
+        heroBox.addView(h, new LinearLayout.LayoutParams(-1, -2));
     }
-    /** Intestazione di sezione iOS: piccola, grigia, maiuscola. */
+    /** Testata delle pagine senza un numero da mostrare: titolo e una collina. */
+    void pageHeader(String title, String sub) {
+        hero(SKY_MORE, null, title, "", sub, new LandscapeView(this, BG, VIOLET, TEXT), 84);
+    }
+    /** Numero grande con unità piccola; si restringe da solo se non ci sta in larghezza. */
+    TextView heroNumber(String number, String unit) {
+        boolean word = !number.isEmpty() && !Character.isDigit(number.charAt(number.length() - 1));
+        TextView t = new TextView(this);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(number);
+        if (!unit.isEmpty()) {
+            int st = sb.length(); sb.append(" ").append(unit);
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.33f), st, sb.length(), 0);
+            sb.setSpan(new FontSpan(SEMI), st, sb.length(), 0);
+        }
+        t.setText(sb); t.setTypeface(BOLD); t.setTextColor(TEXT); t.setLetterSpacing(-0.03f);
+        t.setIncludeFontPadding(false); t.setSingleLine(true);
+        float avail = getResources().getDisplayMetrics().widthPixels - dp(2 * side() + (expanded() ? RAIL : 0)) - dp(4);
+        float size = word ? 52 : 88;
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size);
+        while (size > 24 && android.text.Layout.getDesiredWidth(sb, t.getPaint()) > avail) {
+            size -= 2; t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size);
+        }
+        if (number.startsWith("−")) t.setTranslationX(-size * 0.09f * getResources().getDisplayMetrics().density); // il segno ha un vuoto a sinistra
+        t.setContentDescription(number + " " + unit);
+        return t;
+    }
+    /** Carattere applicato a una parte di testo (TypefaceSpan con Typeface esiste solo da Android 9). */
+    static final class FontSpan extends android.text.style.MetricAffectingSpan {
+        private final Typeface f;
+        FontSpan(Typeface f) { this.f = f; }
+        @Override public void updateMeasureState(android.text.TextPaint p) { p.setTypeface(f); }
+        @Override public void updateDrawState(android.text.TextPaint p) { p.setTypeface(f); }
+    }
+    View backLink(String parent) {
+        LinearLayout r = row();
+        IconView ch = new IconView(this, "chevron", TEXT); ch.setRotation(180);
+        r.addView(ch, new LinearLayout.LayoutParams(dp(16), dp(16)));
+        TextView t = new TextView(this); t.setText("pasti".equals(parent) ? "Pasti" : "Altro");
+        t.setTextSize(16); t.setTypeface(SEMI); t.setTextColor(TEXT); t.setPadding(dp(4), 0, dp(16), 0);
+        r.addView(t);
+        r.setMinimumHeight(dp(44));
+        r.setClickable(true); r.setOnClickListener(v -> showTab(parent));
+        r.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        return r;
+    }
+    /** Contenitore del paesaggio con due testi: uno in cielo e uno sul terreno. */
+    static final class HeroZone extends android.widget.FrameLayout {
+        final LandscapeView land; View inSky, inGround;
+        HeroZone(android.content.Context c, LandscapeView land) { super(c); this.land = land; addView(land, new LayoutParams(-1, -1)); }
+        @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
+            super.onLayout(ch, l, t, r, b);
+            land.setObstacles(rect(inSky), rect(inGround));
+        }
+        private static android.graphics.Rect rect(View v) {
+            return v == null ? new android.graphics.Rect() : new android.graphics.Rect(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
+        }
+    }
+    /** Due righe di testo (grande e piccola) da appoggiare sul paesaggio. */
+    LinearLayout zoneText(String a, float size, String b, int subColor, boolean right) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(right ? Gravity.END : Gravity.START);
+        TextView ta = new TextView(this); ta.setText(a); ta.setTextSize(size); ta.setTypeface(BOLD); ta.setTextColor(TEXT);
+        TextView tb = new TextView(this); tb.setText(b); tb.setTextSize(15); tb.setTextColor(subColor);
+        if (right) { ta.setGravity(Gravity.END); tb.setGravity(Gravity.END); }
+        c.addView(ta); c.addView(tb);
+        return c;
+    }
+    static String minus(String s) { return s.replace('-', '−'); }
+    static String capital(String s) { return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ITALIAN) + s.substring(1); }
+    static String longDate(String iso) {
+        return Util.localDate(iso.substring(0, 10)).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN));
+    }
+
+    /** Dà il carattere dell'app ai testi che non ne hanno uno proprio. */
+    static void applyFont(View v) {
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            Typeface f = t.getTypeface();
+            if (f == null || f.equals(Typeface.DEFAULT) || f.equals(Typeface.SANS_SERIF)) t.setTypeface(REG);
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) applyFont(g.getChildAt(i));
+        }
+    }
+    void loadFonts() {
+        if (REG != Typeface.DEFAULT) return;
+        Typeface r = font("gabarito_regular"), s = font("gabarito_semibold"), b = font("gabarito_bold");
+        if (r != null && s != null && b != null) { REG = r; SEMI = s; BOLD = b; }
+    }
+    private Typeface font(String name) {
+        int id = getResources().getIdentifier(name, "font", getPackageName());
+        try { return id == 0 ? null : getResources().getFont(id); } catch (Exception e) { return null; }
+    }
+    GradientDrawable round(int color, int radiusDp) {
+        GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(radiusDp)); return g;
+    }
+
+    // ---------- helper UI (stile "Discesa") ----------
+    /** Etichetta sopra a un campo o a un grafico. */
     TextView label(String s) {
-        TextView t = new TextView(this); t.setText(s.toUpperCase(Locale.ITALIAN)); t.setTextSize(12.5f);
-        t.setLetterSpacing(0.03f);
-        t.setTextColor(MUTED); t.setPadding(dp(2), dp(12), 0, dp(6)); return t;
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(15);
+        t.setTypeface(SEMI); t.setTextColor(MUTED); t.setPadding(dp(2), dp(14), 0, dp(6)); return t;
     }
     TextView caption(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(14);
-        t.setTextColor(MUTED); t.setLineSpacing(0, 1.2f);
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(15); t.setTypeface(REG);
+        t.setTextColor(MUTED); t.setLineSpacing(0, 1.12f);
         t.setPadding(0, dp(2), 0, dp(2)); return t;
     }
     TextView body(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(16);
-        t.setTextColor(TEXT); t.setLineSpacing(0, 1.25f);
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(17); t.setTypeface(REG);
+        t.setTextColor(TEXT); t.setLineSpacing(0, 1.15f);
         t.setPadding(0, dp(2), 0, dp(2)); return t;
     }
     TextView heading(String s) {
-        TextView t = body(s); t.setTextSize(19); t.setTypeface(BOLD);
-        t.setPadding(0, dp(2), 0, dp(6)); return t;
-    }
-    TextView big(String s) {
-        TextView t = body(s); t.setTextSize(34); t.setTypeface(BOLD);
-        t.setPadding(0, dp(2), 0, dp(4)); return t;
+        TextView t = body(s); t.setTextSize(20); t.setTypeface(BOLD);
+        t.setPadding(0, 0, 0, dp(4)); return t;
     }
     static int tint(int color, int alpha) {
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
     }
+    /** Blocco di contenuto: niente riquadro, lo separano lo spazio e i titoli. */
     LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(CARD); g.setCornerRadius(dp(14));
-        c.setBackground(g);
-        c.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(14);
+        lp.topMargin = dp(8); lp.bottomMargin = dp(20);
         c.setLayoutParams(lp);
         return c;
-    }
-    /** Colore della card "in evidenza" corrente: usato da whiteLabel/whiteBody e dalle barre. */
-    int heroTint = ACCENT;
-    /** Card in evidenza stile app Salute: bianca, con titolo nel colore della sezione. */
-    LinearLayout gradientCard(int c1, int c2) {
-        heroTint = c1;
-        LinearLayout c = card();
-        c.setPadding(dp(16), dp(14), dp(16), dp(16));
-        return c;
-    }
-    TextView whiteLabel(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(15);
-        t.setTypeface(SEMI); t.setTextColor(heroTint); return t;
-    }
-    TextView whiteBody(String s) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(15);
-        t.setTextColor(MUTED); t.setLineSpacing(0, 1.25f);
-        t.setPadding(0, dp(2), 0, dp(2)); return t;
-    }
-    /** Numero grande nella card in evidenza. */
-    TextView heroNumber(String s, float size) {
-        TextView t = new TextView(this); t.setText(s); t.setTextSize(size);
-        t.setTypeface(BOLD); t.setTextColor(TEXT); t.setLetterSpacing(-0.01f);
-        t.setPadding(0, dp(4), 0, dp(2)); return t;
     }
     LinearLayout progressTrack(int pct, int fill, int track) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(track); bg.setCornerRadius(dp(999));
-        wrap.setBackground(bg);
+        wrap.setBackground(round(track, 6));
         View f = new View(this);
-        GradientDrawable fg = new GradientDrawable();
-        fg.setColor(fill); fg.setCornerRadius(dp(999));
-        f.setBackground(fg);
+        f.setBackground(round(fill, 6));
         int p = Math.max(0, Math.min(100, pct));
-        wrap.addView(f, new LinearLayout.LayoutParams(0, dp(6), Math.max(p, 0.001f)));
-        wrap.addView(new View(this), new LinearLayout.LayoutParams(0, dp(6), Math.max(100 - p, 0.001f)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(6));
-        lp.topMargin = dp(10); lp.bottomMargin = dp(6);
+        wrap.addView(f, new LinearLayout.LayoutParams(0, dp(12), Math.max(p, 0.001f)));
+        wrap.addView(new View(this), new LinearLayout.LayoutParams(0, dp(12), Math.max(100 - p, 0.001f)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(12));
+        lp.topMargin = dp(7); lp.bottomMargin = dp(4);
         wrap.setLayoutParams(lp);
         return wrap;
     }
@@ -422,24 +514,21 @@ public class MainActivity extends Activity {
             default: return emoji;
         }
     }
-    /** Riquadro icona stile Impostazioni iOS: quadrato arrotondato colorato con simbolo bianco. */
+    /** Icona della riga: simbolo colorato su fondo tenue dello stesso colore. */
     View iconCircle(String emoji, int color) {
         String name = iconFor(emoji);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
         lp.rightMargin = dp(14);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color); g.setCornerRadius(dp(8));
         if (IconView.has(name)) {
             android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-            f.setBackground(g);
-            android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER);
-            f.addView(new IconView(this, name, Color.WHITE), ilp);
+            f.setBackground(round(tint(color, DARK ? 46 : 28), 14));
+            f.addView(new IconView(this, name, color), new android.widget.FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER));
             f.setLayoutParams(lp);
             return f;
         }
         TextView t = new TextView(this);
-        t.setText(emoji); t.setTextSize(17); t.setGravity(Gravity.CENTER);
-        g.setColor(tint(color, 40)); t.setBackground(g);
+        t.setText(emoji); t.setTextSize(18); t.setGravity(Gravity.CENTER);
+        t.setBackground(round(tint(color, DARK ? 46 : 28), 14));
         t.setLayoutParams(lp);
         return t;
     }
@@ -447,92 +536,55 @@ public class MainActivity extends Activity {
         LinearLayout r = row();
         r.addView(iconCircle(emoji, color));
         LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
-        TextView tt = new TextView(this); tt.setText(title); tt.setTextSize(16.5f);
+        TextView tt = new TextView(this); tt.setText(title); tt.setTextSize(17); tt.setTypeface(SEMI);
         tt.setTextColor(TEXT);
         col.addView(tt);
-        if (sub != null && !sub.isEmpty()) {
-            TextView st = caption(sub); st.setTextSize(13.5f); col.addView(st);
-        }
+        if (sub != null && !sub.isEmpty()) { TextView st = caption(sub); st.setPadding(0, dp(1), 0, 0); col.addView(st); }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-        if ("›".equals(value)) {
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(16), dp(16));
-            clp.leftMargin = dp(8);
-            r.addView(new IconView(this, "chevron", CHEVRON), clp);
-        } else if (value != null && !value.isEmpty()) {
-            TextView v = new TextView(this); v.setText(value); v.setTextSize(16.5f);
+        if (value != null && !value.isEmpty()) {
+            TextView v = new TextView(this); v.setText(value); v.setTextSize(16);
             v.setTextColor(MUTED); v.setPadding(dp(8), 0, 0, 0);
             r.addView(v);
         }
         return r;
     }
-    /** Riquadro riepilogo stile app Salute: simbolo e titolo colorati, valore grande. */
-    LinearLayout statCard(String emoji, int color, String label, String value, String sub, int pct) {
-        LinearLayout c = card();
-        c.setPadding(dp(14), dp(12), dp(14), dp(14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.bottomMargin = dp(12);
-        c.setLayoutParams(lp);
-        LinearLayout top = row();
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        ilp.rightMargin = dp(6);
-        top.addView(new IconView(this, iconFor(emoji), color), ilp);
-        TextView lab = new TextView(this); lab.setText(label); lab.setTextSize(13.5f);
-        lab.setTypeface(SEMI); lab.setTextColor(color); lab.setSingleLine(true);
-        lab.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        top.addView(lab, new LinearLayout.LayoutParams(0, -2, 1f));
-        c.addView(top);
-        TextView v = new TextView(this); v.setText(value); v.setTextSize(22);
-        v.setTypeface(BOLD); v.setTextColor(TEXT); v.setPadding(0, dp(8), 0, 0);
-        c.addView(v);
-        if (sub != null && !sub.isEmpty()) { TextView st = caption(sub); st.setTextSize(13); c.addView(st); }
-        if (pct >= 0) c.addView(progressTrack(pct, color, CARD2));
-        return c;
-    }
     Button primaryBtn(String s, View.OnClickListener l) {
         Button b = baseBtn(s, l);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(ACCENT); g.setCornerRadius(dp(12));
-        b.setBackground(g); b.setTextColor(Color.WHITE);
+        b.setBackground(round(TEXT, 18)); b.setTextColor(BG); b.setTextSize(18);
         return b;
     }
-    /** Pulsante "tinted" iOS: fondo tenue e testo nel colore indicato. */
-    Button coloredBtn(String s, int c1, int c2, View.OnClickListener l) {
+    /** Pulsante secondario: fondo tenue e testo nel colore indicato. */
+    Button coloredBtn(String s, int color, View.OnClickListener l) {
         Button b = baseBtn(s, l);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(tint(c1, 34)); g.setCornerRadius(dp(12));
-        b.setBackground(g); b.setTextColor(darker(c1));
+        b.setBackground(round(tint(color, DARK ? 50 : 34), 16)); b.setTextColor(onTint(color));
         return b;
+    }
+    /** Colore del testo leggibile sopra al fondo tenue dello stesso colore. */
+    static int onTint(int c) {
+        return DARK ? c : Color.rgb((int) (Color.red(c) * 0.7), (int) (Color.green(c) * 0.7), (int) (Color.blue(c) * 0.7));
     }
     Button secondaryBtn(String s, View.OnClickListener l) {
         Button b = baseBtn(s, l);
-        b.setTypeface(Typeface.DEFAULT);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(tint(ACCENT, 24)); g.setCornerRadius(dp(12));
-        b.setBackground(g); b.setTextColor(ACCENT);
+        b.setBackground(round(CARD2, 16)); b.setTextColor(TEXT);
         return b;
     }
     Button baseBtn(String s, View.OnClickListener l) {
         Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(16.5f);
-        b.setTypeface(SEMI); b.setStateListAnimator(null); b.setElevation(0);
-        b.setMinHeight(dp(50)); b.setMinimumHeight(dp(50)); b.setPadding(dp(14), dp(6), dp(14), dp(6));
+        b.setTypeface(SEMI); b.setLetterSpacing(0); b.setStateListAnimator(null); b.setElevation(0);
+        b.setMinHeight(dp(52)); b.setMinimumHeight(dp(52)); b.setPadding(dp(12), dp(6), dp(12), dp(6));
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(4); lp.bottomMargin = dp(8); b.setLayoutParams(lp);
         return b;
     }
-    /** Versione leggermente più scura del colore, per testo leggibile su fondo tenue. */
-    static int darker(int c) {
-        return Color.rgb((int) (Color.red(c) * 0.86), (int) (Color.green(c) * 0.86), (int) (Color.blue(c) * 0.86));
-    }
     EditText input(String hint, String value, int inputType) {
         EditText e = new EditText(this);
-        e.setHint(hint); e.setHintTextColor(DARK ? Color.rgb(110, 110, 116) : Color.rgb(170, 170, 176)); e.setTextColor(TEXT);
+        e.setHint(hint); e.setHintTextColor(DARK ? Color.rgb(150, 128, 157) : Color.rgb(128, 108, 134)); e.setTextColor(TEXT);
         e.setText(value == null ? "" : value);
-        e.setInputType(inputType); e.setTextSize(17); e.setMinHeight(dp(48));
-        GradientDrawable g = new GradientDrawable(); g.setColor(CARD2); g.setCornerRadius(dp(10));
-        e.setBackground(g); e.setPadding(dp(14), dp(10), dp(14), dp(10));
+        e.setInputType(inputType); e.setTypeface(REG); e.setTextSize(17); e.setMinHeight(dp(52));
+        e.setBackground(round(CARD2, 16)); e.setPadding(dp(16), dp(12), dp(16), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(8); e.setLayoutParams(lp);
+        lp.bottomMargin = dp(6); e.setLayoutParams(lp);
         return e;
     }
     EditText numInput(String hint, String value) {
@@ -540,12 +592,19 @@ public class MainActivity extends Activity {
     }
     Spinner spinner(String[] items, String selected) {
         Spinner sp = new Spinner(this);
-        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items);
-        sp.setAdapter(ad); sp.setMinimumHeight(dp(48));
-        GradientDrawable g = new GradientDrawable(); g.setColor(CARD2); g.setCornerRadius(dp(10));
-        sp.setBackground(g); sp.setPadding(dp(10), 0, dp(10), 0);
+        ArrayAdapter<String> ad = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
+            private View styled(View v) {
+                if (v instanceof TextView) { TextView t = (TextView) v; t.setTypeface(REG); t.setTextSize(17); t.setTextColor(TEXT); }
+                return v;
+            }
+            @Override public View getView(int p, View c, ViewGroup g) { return styled(super.getView(p, c, g)); }
+            @Override public View getDropDownView(int p, View c, ViewGroup g) { return styled(super.getDropDownView(p, c, g)); }
+        };
+        sp.setAdapter(ad); sp.setMinimumHeight(dp(52));
+        sp.setBackground(round(CARD2, 16)); sp.setPadding(dp(8), 0, dp(8), 0);
+        sp.setPopupBackgroundDrawable(round(DARK ? CARD2 : BG, 18));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = dp(8); sp.setLayoutParams(lp);
+        lp.bottomMargin = dp(6); sp.setLayoutParams(lp);
         for (int i = 0; i < items.length; i++) if (items[i].equals(selected)) sp.setSelection(i);
         return sp;
     }
@@ -553,47 +612,15 @@ public class MainActivity extends Activity {
         LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL); return r;
     }
-    /** Dispone le card in griglia: cols colonne da aperto, 1 da chiuso. */
-    void addGrid(List<? extends View> cards, int cols) {
-        if (!expanded() || cols <= 1) {
-            for (View v : cards) content.addView(v);
-            return;
-        }
-        for (int i = 0; i < cards.size(); i += cols) {
-            LinearLayout r = row();
-            r.setGravity(Gravity.TOP);
-            for (int j = 0; j < cols; j++) {
-                if (i + j < cards.size()) {
-                    View v = cards.get(i + j);
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                    lp.bottomMargin = dp(14);
-                    if (j < cols - 1) lp.rightMargin = dp(14);
-                    r.addView(v, lp);
-                } else {
-                    r.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-                }
-            }
-            content.addView(r);
-        }
-    }
-    /** Lista raggruppata iOS: tutte le righe in un'unica card, separate da linee sottili. */
+    /** Elenco: righe a tutta larghezza separate da linee sottili. */
     void addGroup(List<? extends View> rows) {
         if (rows.isEmpty()) return;
         LinearLayout group = card();
-        group.setPadding(0, 0, 0, 0);
         for (int i = 0; i < rows.size(); i++) {
             View v = rows.get(i);
-            v.setBackground(null);
-            v.setElevation(0);
-            v.setPadding(dp(16), dp(11), dp(16), dp(11));
+            v.setPadding(0, dp(12), 0, dp(12));
             group.addView(v, new LinearLayout.LayoutParams(-1, -2));
-            if (i < rows.size() - 1) {
-                View sep = new View(this);
-                sep.setBackgroundColor(LINE);
-                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
-                slp.leftMargin = dp(62);
-                group.addView(sep, slp);
-            }
+            if (i < rows.size() - 1) group.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
         }
         content.addView(group);
     }
@@ -609,9 +636,11 @@ public class MainActivity extends Activity {
         if (!expanded()) { content.addView(left); content.addView(right); return; }
         LinearLayout r = row(); r.setGravity(Gravity.TOP);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, -2, leftWeight);
-        ll.rightMargin = dp(16);
+        ll.rightMargin = dp(36); ll.topMargin = dp(8); ll.bottomMargin = dp(16);
         r.addView(left, ll);
-        r.addView(right, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1f);
+        rl.topMargin = dp(8); rl.bottomMargin = dp(16);
+        r.addView(right, rl);
         content.addView(r);
     }
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -649,7 +678,7 @@ public class MainActivity extends Activity {
         LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
         TextView lab = label(name + ": " + value + "/" + max);
         SeekBar sb = new SeekBar(this); sb.setMax(max); sb.setProgress(value);
-        sb.getProgressDrawable().setTint(ACCENT);
+        sb.setPadding(dp(14), dp(10), dp(14), dp(10)); sb.getProgressDrawable().setTint(ACCENT);
         if (sb.getThumb() != null) sb.getThumb().setTint(ACCENT);
         holder[0] = value;
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -670,27 +699,27 @@ public class MainActivity extends Activity {
     }
     /**
      * Pannello che sale dal basso, stile iPhone: maniglia, «Annulla» a sinistra,
-     * titolo al centro, azione in blu a destra. Il contenuto scorre se è lungo.
+     * titolo al centro, azione a destra. Il contenuto scorre se è lungo.
      */
     android.app.Dialog sheet(String sheetTitle, View body, String actionText, Runnable onAction) {
         android.app.Dialog d = new android.app.Dialog(this);
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable(); bg.setColor(CARD);
-        float r = dp(16); bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        float r = dp(28); bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         root.setBackground(bg);
 
         View handle = new View(this);
-        GradientDrawable hg = new GradientDrawable(); hg.setColor(LINE); hg.setCornerRadius(dp(3));
+        GradientDrawable hg = new GradientDrawable(); hg.setColor(CHEVRON); hg.setCornerRadius(dp(3));
         handle.setBackground(hg);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(36), dp(5));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(40), dp(5));
         hlp.gravity = Gravity.CENTER_HORIZONTAL; hlp.topMargin = dp(8);
         root.addView(handle, hlp);
 
         LinearLayout bar = row(); bar.setPadding(dp(6), dp(4), dp(6), dp(4));
         TextView cancel = sheetButton("Annulla", false);
         cancel.setOnClickListener(v -> d.dismiss());
-        TextView t = new TextView(this); t.setText(sheetTitle); t.setTextSize(17); t.setTypeface(SEMI);
+        TextView t = new TextView(this); t.setText(sheetTitle); t.setTextSize(19); t.setTypeface(BOLD);
         t.setTextColor(TEXT); t.setGravity(Gravity.CENTER); t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         bar.addView(cancel);
@@ -715,7 +744,8 @@ public class MainActivity extends Activity {
         };
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        body.setPadding(dp(20), dp(6), dp(20), dp(28));
+        body.setPadding(dp(24), dp(6), dp(24), dp(28));
+        applyFont(body);
         sv.addView(body);
         root.addView(sv);
 
@@ -739,13 +769,13 @@ public class MainActivity extends Activity {
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(10), 0, dp(10), dp(10));
-        int sheetBg = DARK ? Color.rgb(44, 44, 46) : Color.WHITE;
+        int sheetBg = CARD;
         LinearLayout group = new LinearLayout(this); group.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable(); g.setColor(sheetBg); g.setCornerRadius(dp(14));
+        GradientDrawable g = new GradientDrawable(); g.setColor(sheetBg); g.setCornerRadius(dp(24));
         group.setBackground(g); group.setClipToOutline(true);
         for (int i = 0; i < items.length; i++) {
             final int k = i;
-            TextView o = actionRow(items[i], i == destructive ? RED : ACCENT, false);
+            TextView o = actionRow(items[i], i == destructive ? RED : TEXT, false);
             o.setOnClickListener(v -> { d.dismiss(); actions[k].run(); });
             group.addView(o);
             if (i < items.length - 1) {
@@ -755,7 +785,7 @@ public class MainActivity extends Activity {
         }
         root.addView(group);
         TextView cancel = actionRow("Annulla", ACCENT, true);
-        GradientDrawable cg = new GradientDrawable(); cg.setColor(sheetBg); cg.setCornerRadius(dp(14));
+        GradientDrawable cg = new GradientDrawable(); cg.setColor(sheetBg); cg.setCornerRadius(dp(24));
         LinearLayout cw = new LinearLayout(this); cw.setBackground(cg); cw.setClipToOutline(true);
         cw.addView(cancel, new LinearLayout.LayoutParams(-1, -2));
         cancel.setOnClickListener(v -> d.dismiss());
@@ -774,7 +804,7 @@ public class MainActivity extends Activity {
     }
     TextView actionRow(String s, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(s); t.setTextSize(19); t.setTextColor(color);
-        t.setTypeface(bold ? SEMI : Typeface.DEFAULT); t.setGravity(Gravity.CENTER);
+        t.setTypeface(bold ? SEMI : REG); t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(56)); t.setClickable(true);
         android.util.TypedValue tv = new android.util.TypedValue();
         if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) t.setBackgroundResource(tv.resourceId);
@@ -782,7 +812,7 @@ public class MainActivity extends Activity {
     }
     TextView sheetButton(String s, boolean bold) {
         TextView b = new TextView(this); b.setText(s); b.setTextSize(17);
-        b.setTextColor(ACCENT); b.setTypeface(bold ? BOLD : Typeface.DEFAULT);
+        b.setTextColor(ACCENT); b.setTypeface(bold ? BOLD : REG);
         b.setPadding(dp(12), dp(12), dp(12), dp(12)); b.setMinWidth(dp(84));
         b.setGravity(bold ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
         b.setClickable(true);
@@ -797,228 +827,183 @@ public class MainActivity extends Activity {
     // ---------- HOME ----------
     void screenHome() {
         List<Db.Weight> weights = db.weights();
-        List<Db.Injection> injs = db.injections();
         String today = Util.today();
-
-        // --- intestazione: data e saluto
-        LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.VERTICAL);
-        TextView dateL = new TextView(this);
-        dateL.setText(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)).toUpperCase(Locale.ITALIAN));
-        dateL.setTextSize(13); dateL.setTypeface(SEMI); dateL.setTextColor(MUTED); dateL.setLetterSpacing(0.04f);
-        dateL.setPadding(dp(4), 0, 0, 0);
-        head.addView(dateL);
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        head.addView(title((h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera") + ", Alfredo"));
-        head.setPadding(0, 0, 0, dp(16));
-        content.addView(head);
-
-        // --- card peso con mini grafico
-        LinearLayout hero = card();
-        hero.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout firstStep = null;
         if (weights.isEmpty()) {
-            hero.addView(sectionTitle("scale", WEIGHT, "Peso"));
-            hero.addView(heroNumber("Iniziamo!", 30));
-            hero.addView(caption("Registra il primo peso per vedere progressi, grafico e previsione."));
-            hero.addView(primaryBtn("+ Registra il peso", v -> weightForm(null)));
+            hero(SKY_WEIGHT, capital(longDate(today)), "Iniziamo", "", "Con la prima pesata qui nasce la tua curva.",
+                    new LandscapeView(this, BG, WEIGHT, TEXT), 150);
+            firstStep = card();
+            firstStep.addView(primaryBtn("Registra il peso", v -> weightForm(null)));
         } else {
-            Db.Weight last = weights.get(weights.size() - 1), first = weights.get(0);
-            hero.addView(sectionTitle("scale", WEIGHT, last.date.equals(today) ? "Peso · oggi" : "Peso · " + Util.fmtDateShort(last.date)));
-            LinearLayout top = row(); top.setGravity(Gravity.BOTTOM);
-            LinearLayout left = new LinearLayout(this); left.setOrientation(LinearLayout.VERTICAL);
-            TextView bigW = new TextView(this);
-            bigW.setText(Util.fmt1(last.kg)); bigW.setTextSize(46); bigW.setTypeface(BOLD); bigW.setTextColor(TEXT);
-            LinearLayout num = row(); num.setGravity(Gravity.BOTTOM);
-            num.addView(bigW);
-            TextView unit = new TextView(this); unit.setText(" kg"); unit.setTextSize(20); unit.setTypeface(SEMI);
-            unit.setTextColor(MUTED); unit.setPadding(0, 0, 0, dp(8));
-            num.addView(unit);
-            left.addView(num);
-            String ch7 = changeSince(weights, 7);
-            left.addView(pill(ch7.equals("—") ? "Dall'inizio " + Util.fmtSigned1(last.kg - first.kg) + " kg" : ch7 + " in 7 giorni",
-                    (ch7.startsWith("-") || (ch7.equals("—") && last.kg < first.kg)) ? GREEN : MUTED));
-            top.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
-            List<Db.Weight> recent = new ArrayList<>();
-            String from30 = Util.addDays(last.date, -30);
-            for (Db.Weight w : weights) if (w.date.compareTo(from30) >= 0) recent.add(w);
-            if (recent.size() >= 2) {
-                SparkView sp = new SparkView(this, WEIGHT);
-                float[] vals = new float[recent.size()];
-                for (int i = 0; i < vals.length; i++) vals[i] = (float) recent.get(i).kg;
-                sp.setValues(vals);
-                top.addView(sp, new LinearLayout.LayoutParams(dp(140), dp(70)));
-            }
-            hero.addView(top);
-            double target = prefDouble("targetKg", 0);
-            double height = prefDouble("heightCm", 0);
-            List<String[]> mini = new ArrayList<>();
-            mini.add(new String[]{"Dall'inizio", Util.fmtSigned1(last.kg - first.kg) + " kg"});
-            mini.add(new String[]{"30 giorni", changeSince(weights, 30)});
-            if (height > 0) mini.add(new String[]{"IMC", Util.fmt1(last.kg / Math.pow(height / 100.0, 2))});
-            hero.addView(miniStats(mini));
-            if (target > 0) {
-                double total = first.kg - target, done = first.kg - last.kg;
-                int pct = total > 0 ? (int) Math.max(0, Math.min(100, Math.round(done / total * 100))) : 100;
-                LinearLayout gl = row(); gl.setPadding(0, dp(12), 0, dp(4));
-                TextView gt = caption("Obiettivo " + Util.fmt1(target) + " kg"); gt.setTextSize(13);
-                gl.addView(gt, new LinearLayout.LayoutParams(0, -2, 1f));
-                TextView gp = caption(pct + "% · mancano " + Util.fmt1(Math.max(0, last.kg - target)) + " kg"); gp.setTextSize(13);
-                gl.addView(gp);
-                hero.addView(gl);
-                hero.addView(progressTrack(pct, WEIGHT, CARD2));
-            }
-            Util.Trend tr = weightTrend(weights);
-            if (tr != null) {
-                TextView tt = caption("Tendenza " + fmtKgWeek(tr.kgPerWeek)
-                        + (tr.status == Util.Trend.FORECAST ? " · obiettivo previsto " + Util.fmtDate(tr.targetDate) : ""));
-                tt.setTextSize(13.5f); tt.setPadding(0, dp(6), 0, 0);
-                hero.addView(tt);
-            }
-            hero.setOnClickListener(v -> showTab("peso"));
+            Db.Weight last = weights.get(weights.size() - 1);
+            View zone = weightZone(weights);
+            hero(SKY_WEIGHT, last.date.equals(today) ? capital(longDate(today)) : "Pesata di " + longDate(last.date),
+                    Util.fmt1(last.kg), "kg", null, zone, 226);
+            heroBox.getChildAt(0).setOnClickListener(v -> showTab("peso"));
         }
 
-        // --- anelli di oggi
+        // --- oggi: calorie, proteine, acqua
         int kcal = 0; double protein = 0;
         for (Db.Meal m : db.meals()) if (m.datetime.startsWith(today)) { kcal += m.kcal; protein += m.protein; }
         int water = db.waterOn(today);
         double kcalGoal = prefDouble("kcalGoal", 0), protGoal = prefDouble("proteinGoal", 0), waterGoal = prefDouble("waterGoal", 2000);
-        LinearLayout rings = card();
-        rings.setPadding(dp(18), dp(16), dp(18), dp(16));
-        rings.addView(sectionTitle("target", CORAL, "Oggi"));
-        LinearLayout rr = row();
-        RingView rv = new RingView(this);
-        rv.setData(new float[]{kcalGoal > 0 ? (float) (kcal / kcalGoal) : 0, protGoal > 0 ? (float) (protein / protGoal) : 0,
-                waterGoal > 0 ? (float) (water / waterGoal) : 0}, new int[]{CORAL, VIOLET, ACCENT2});
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(118), dp(118));
-        rlp.rightMargin = dp(18);
-        rr.addView(rv, rlp);
-        LinearLayout legend = new LinearLayout(this); legend.setOrientation(LinearLayout.VERTICAL);
-        legend.addView(ringLegend(CORAL, "Calorie", kcal + "", kcalGoal > 0 ? "/" + (int) kcalGoal + " kcal" : " kcal", v -> showTab("pasti")));
-        legend.addView(ringLegend(VIOLET, "Proteine", fmtNum(protein), protGoal > 0 ? "/" + (int) protGoal + " g" : " g", v -> showTab("pasti")));
-        legend.addView(ringLegend(ACCENT2, "Acqua", fmtNum(water / 1000.0), "/" + fmtNum(waterGoal / 1000.0) + " L", v -> showTab("acqua")));
-        rr.addView(legend, new LinearLayout.LayoutParams(0, -2, 1f));
-        rings.addView(rr);
+        LinearLayout day = card();
+        day.addView(barRow("Calorie", kcal + "", kcal, kcalGoal, kcalGoal > 0 ? (int) kcalGoal + "" : "kcal", CORAL, "pasti"));
+        day.addView(barRow("Proteine", fmtNum(protein), protein, protGoal, protGoal > 0 ? (int) protGoal + " g" : "g", VIOLET, "pasti"));
+        day.addView(barRow("Acqua", litres(water), water, waterGoal, waterGoal > 0 ? litres(waterGoal) + " L" : "L", ACCENT2, "acqua"));
         if (kcalGoal <= 0 || protGoal <= 0) {
-            TextView hint = caption("Imposta gli obiettivi di calorie e proteine nelle Impostazioni per riempire gli anelli.");
-            hint.setTextSize(13); hint.setPadding(0, dp(10), 0, 0);
-            rings.addView(hint);
+            TextView hint = caption("Imposta calorie e proteine al giorno per vedere a che punto sei.");
+            hint.setTextColor(ACCENT); hint.setPadding(0, dp(4), 0, dp(10)); hint.setOnClickListener(v -> profileSheet());
+            day.addView(hint);
         }
+        if (firstStep != null) content.addView(firstStep);
 
-        if (expanded()) addTwoCol(hero, rings, 1.1f);
-        else { content.addView(hero); content.addView(rings); }
+        LinearLayout inj = injectionBlock(db.injections(), true);
+        inj.setOnClickListener(v -> showTab("iniezioni"));
+        if (expanded()) addTwoCol(day, inj, 1.1f);
+        else { content.addView(day); content.addView(inj); }
 
-        // --- prossima iniezione
-        LinearLayout inj = card();
-        inj.setPadding(dp(18), dp(16), dp(18), dp(16));
-        LinearLayout ir = row();
-        if (injs.isEmpty()) {
-            LinearLayout txt = new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL);
-            txt.addView(sectionTitle("syringe", WARN, "Iniezione"));
-            txt.addView(caption("Registra la prima iniezione: l'app calcola la prossima data e il sito da usare."));
-            ir.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
+        List<View> ai = new ArrayList<>();
+        ai.add(settingRow("sparkles", VIOLET, "Chiedi un consiglio", "", v -> showTab("ia")));
+        content.addView(divider(), new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+        addGroup(ai);
+    }
+
+    /** La curva del peso come profilo del terreno, con quanto hai perso e l'obiettivo. */
+    View weightZone(List<Db.Weight> weights) {
+        Db.Weight first = weights.get(0), last = weights.get(weights.size() - 1);
+        double target = prefDouble("targetKg", 0);
+        Util.Trend tr = weightTrend(weights);
+        boolean forecast = tr != null && tr.status == Util.Trend.FORECAST && last.kg > target;
+        long span = Util.daysBetween(first.date, last.date);
+        LandscapeView land = new LandscapeView(this, BG, WEIGHT, TEXT);
+        float todayX = forecast ? 0.62f : 0.86f;
+        List<float[]> pts = new ArrayList<>();
+        if (span <= 0) {
+            pts.add(new float[]{0, (float) last.kg});
         } else {
-            Db.Injection last = injs.get(injs.size() - 1);
-            String due = Util.addDays(last.datetime.substring(0, 10), 7);
-            long days = Util.daysBetween(today, due);
-            LinearLayout badge = new LinearLayout(this); badge.setOrientation(LinearLayout.VERTICAL);
-            badge.setGravity(Gravity.CENTER);
-            GradientDrawable bg = new GradientDrawable(); bg.setColor(tint(days <= 0 ? CORAL : WARN, 34)); bg.setCornerRadius(dp(16));
-            badge.setBackground(bg);
-            TextView bn = new TextView(this); bn.setText(days <= 0 ? "!" : String.valueOf(days)); bn.setTextSize(28);
-            bn.setTypeface(BOLD); bn.setTextColor(darker(days <= 0 ? CORAL : WARN)); bn.setGravity(Gravity.CENTER);
-            TextView bl = new TextView(this); bl.setText(days <= 0 ? "oggi" : days == 1 ? "giorno" : "giorni"); bl.setTextSize(12);
-            bl.setTextColor(darker(days <= 0 ? CORAL : WARN)); bl.setGravity(Gravity.CENTER);
-            badge.addView(bn); badge.addView(bl);
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(68), dp(68));
-            blp.rightMargin = dp(14);
-            ir.addView(badge, blp);
-            LinearLayout txt = new LinearLayout(this); txt.setOrientation(LinearLayout.VERTICAL);
-            TextView it = body(days < 0 ? "Iniezione in ritardo di " + (-days) + (days == -1 ? " giorno" : " giorni")
-                    : days == 0 ? "Oggi è il giorno dell'iniezione" : "Prossima iniezione");
-            it.setTypeface(SEMI); it.setPadding(0, 0, 0, 0);
-            txt.addView(it);
-            txt.addView(caption(Util.fmtDateShort(due) + " · sito: " + nextSite(last.site)));
-            txt.addView(caption("Ultima dose " + Util.fmtDose(last.dose) + " mg"));
-            ir.addView(txt, new LinearLayout.LayoutParams(0, -2, 1f));
-            if (days <= 0) {
-                Button reg = coloredBtn("Registra", CORAL, CORAL, v -> injectionForm(null));
-                reg.setTextSize(14); reg.setMinHeight(dp(40)); reg.setMinimumHeight(dp(40));
-                ir.addView(reg, new LinearLayout.LayoutParams(-2, -2));
-            } else {
-                ir.addView(new IconView(this, "chevron", CHEVRON), new LinearLayout.LayoutParams(dp(14), dp(14)));
+            // al massimo 30 punti: con mesi di pesate la linea resta leggibile
+            int buckets = 30; double[] sumX = new double[buckets], sumK = new double[buckets]; int[] cnt = new int[buckets];
+            for (Db.Weight w : weights) {
+                if (w == last) continue;
+                double f = Util.daysBetween(first.date, w.date) / (double) span;
+                int b = (int) Math.min(buckets - 1, f * buckets);
+                sumX[b] += f; sumK[b] += w.kg; cnt[b]++;
             }
-            inj.setOnClickListener(v -> showTab("iniezioni"));
+            for (int b = 0; b < buckets; b++)
+                if (cnt[b] > 0 && sumX[b] / cnt[b] < 0.995) pts.add(new float[]{(float) (sumX[b] / cnt[b]) * todayX, (float) (sumK[b] / cnt[b])});
         }
-        inj.addView(ir);
+        pts.add(new float[]{todayX, (float) last.kg});
+        int todayIndex = pts.size() - 1;
+        if (forecast && span > 0) for (int k = 1; k <= 3; k++) {
+            float x = todayX + (1.02f - todayX) * k / 3f;
+            double kg = last.kg + tr.kgPerWeek * (x - todayX) / todayX * span / 7.0;
+            pts.add(new float[]{x, (float) Math.max(target, kg)});
+        }
+        float[] xs = new float[pts.size()], kg = new float[pts.size()];
+        for (int i = 0; i < xs.length; i++) { xs[i] = pts.get(i)[0]; kg[i] = pts.get(i)[1]; }
+        land.setCurve(xs, kg, todayIndex);
 
-        // --- consiglio IA
-        LinearLayout ai = card();
-        ai.setPadding(dp(18), dp(16), dp(18), dp(16));
-        LinearLayout ar = row();
-        View aic = iconCircle("🤖", VIOLET);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(44), dp(44)); alp.rightMargin = dp(14);
-        ar.addView(aic, alp);
-        LinearLayout at = new LinearLayout(this); at.setOrientation(LinearLayout.VERTICAL);
-        TextView atT = body("Chiedi un consiglio"); atT.setTypeface(SEMI); atT.setPadding(0, 0, 0, 0);
-        at.addView(atT);
-        at.addView(caption(aiConfigured() ? "L'IA legge i tuoi progressi e ti risponde qui" : "Attiva l'IA gratis con Google Gemini"));
-        ar.addView(at, new LinearLayout.LayoutParams(0, -2, 1f));
-        ar.addView(new IconView(this, "chevron", CHEVRON), new LinearLayout.LayoutParams(dp(14), dp(14)));
-        ai.addView(ar);
-        ai.setOnClickListener(v -> showTab("ia"));
-
-        if (expanded()) addTwoCol(inj, ai, 1f);
-        else { content.addView(inj); content.addView(ai); }
+        HeroZone z = new HeroZone(this, land);
+        boolean down = kg[kg.length - 1] <= kg[0];
+        if (weights.size() > 1) {
+            LinearLayout a = zoneText(minus(Util.fmtSigned1(last.kg - first.kg)) + " kg", 22, "dall’inizio", TEXT, down);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | (down ? Gravity.END : Gravity.START));
+            lp.leftMargin = lp.rightMargin = dp(side()); lp.topMargin = dp(down ? 2 : 6);
+            z.addView(a, lp); z.inSky = a;
+        }
+        if (target > 0) {
+            String when = last.kg <= target ? "raggiunto"
+                    : forecast ? monthOf(tr.targetDate) + ", a questo ritmo" : "mancano " + Util.fmt1(last.kg - target) + " kg";
+            LinearLayout g = zoneText("Obiettivo " + fmtNum(target) + " kg", 17, when, MUTED, !down);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | (down ? Gravity.START : Gravity.END));
+            lp.leftMargin = lp.rightMargin = dp(side()); lp.bottomMargin = dp(8);
+            z.addView(g, lp); z.inGround = g;
+        }
+        z.setContentDescription("Peso da " + Util.fmt1(first.kg) + " a " + Util.fmt1(last.kg) + " kg");
+        return z;
+    }
+    /** "ad aprile", "a gennaio 2028": l'anno solo se non è vicino. */
+    static String monthOf(String iso) {
+        java.time.LocalDate d = Util.localDate(iso);
+        String m = d.format(java.time.format.DateTimeFormatter.ofPattern("MMMM", Locale.ITALIAN));
+        boolean far = d.isAfter(java.time.LocalDate.now().plusMonths(11));
+        return (m.startsWith("a") ? "ad " : "a ") + m + (far ? " " + d.getYear() : "");
     }
 
-    /** Titolo di sezione di una card: icona piccola colorata + testo colorato. */
-    LinearLayout sectionTitle(String icon, int color, String text) {
-        LinearLayout r = row();
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18)); ilp.rightMargin = dp(6);
-        r.addView(new IconView(this, icon, color), ilp);
-        TextView t = new TextView(this); t.setText(text); t.setTextSize(15); t.setTypeface(SEMI); t.setTextColor(color);
-        r.addView(t);
-        r.setPadding(0, 0, 0, dp(6));
-        return r;
+    /** Riga "Calorie 990 di 1800" con la barra; senza obiettivo mostra solo il valore. */
+    LinearLayout barRow(String name, String value, double v, double goal, String goalText, int color, String tab) {
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL);
+        TextView n = new TextView(this); n.setText(name); n.setTextSize(17); n.setTypeface(SEMI); n.setTextColor(TEXT);
+        r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(valueOf(value, goal > 0 ? "di " + goalText : goalText));
+        c.addView(r);
+        if (goal > 0) c.addView(progressTrack((int) Math.min(100, Math.round(v * 100 / goal)), color, CARD2));
+        c.setPadding(0, dp(4), 0, dp(8));
+        c.setOnClickListener(x -> showTab(tab));
+        return c;
     }
-
-    TextView pill(String text, int color) {
-        TextView t = new TextView(this); t.setText(text); t.setTextSize(13); t.setTypeface(SEMI);
-        t.setTextColor(color == MUTED ? MUTED : darker(color));
-        t.setPadding(dp(10), dp(4), dp(10), dp(4));
-        GradientDrawable g = new GradientDrawable(); g.setColor(tint(color == MUTED ? MUTED : color, 30)); g.setCornerRadius(dp(999));
-        t.setBackground(g);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(4);
-        t.setLayoutParams(lp);
+    /** "990 di 1800": numero in grassetto e resto in grigio. */
+    TextView valueOf(String value, String rest) {
+        TextView t = new TextView(this);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(value);
+        sb.setSpan(new FontSpan(BOLD), 0, value.length(), 0);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(1.3f), 0, value.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(TEXT), 0, value.length(), 0);
+        sb.append(" ").append(rest);
+        t.setText(sb); t.setTextSize(15.5f); t.setTypeface(REG); t.setTextColor(MUTED);
         return t;
     }
 
-    LinearLayout ringLegend(int color, String name, String value, String goal, View.OnClickListener l) {
-        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(0, dp(3), 0, dp(3));
-        TextView n = new TextView(this); n.setText(name); n.setTextSize(13); n.setTypeface(SEMI); n.setTextColor(color);
-        r.addView(n);
-        TextView v = new TextView(this);
-        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(value);
-        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, value.length(), 0);
-        int st = sb.length(); sb.append(goal);
-        sb.setSpan(new android.text.style.ForegroundColorSpan(MUTED), st, sb.length(), 0);
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), st, sb.length(), 0);
-        v.setText(sb); v.setTextSize(19); v.setTextColor(TEXT);
-        r.addView(v);
-        r.setOnClickListener(l);
-        return r;
+    /** Quando tocca la prossima iniezione, dove, e i giorni della settimana di terapia. */
+    LinearLayout injectionBlock(List<Db.Injection> injs, boolean withTitle) {
+        LinearLayout c = card();
+        if (injs.isEmpty()) {
+            c.addView(heading("Iniezione"));
+            c.addView(caption("Registra la prima: l’app calcola la data della prossima e il sito da usare."));
+            return c;
+        }
+        Db.Injection last = injs.get(injs.size() - 1);
+        String from = last.datetime.substring(0, 10), due = Util.addDays(from, 7), today = Util.today();
+        long days = Util.daysBetween(today, due);
+        if (withTitle) {
+            String dow = WEEKDAYS[Util.localDate(due).getDayOfWeek().getValue() - 1].toLowerCase(Locale.ITALIAN);
+            c.addView(heading(days < 0 ? "Iniezione in ritardo di " + (-days) + (days == -1 ? " giorno" : " giorni")
+                    : days == 0 ? "Oggi è il giorno dell’iniezione" : days == 1 ? "Iniezione domani, " + dow
+                    : "Iniezione " + dow + ", tra " + days + " giorni"));
+            c.addView(caption(nextSite(last.site) + ". L’ultima era da " + Util.fmtDose(last.dose) + " mg"));
+        }
+        LinearLayout strip = row();
+        for (int i = 0; i <= 7; i++) {
+            String d = Util.addDays(from, i);
+            boolean now = d.equals(today), done = i == 0, next = i == 7;
+            TextView t = new TextView(this);
+            t.setText(DOW[Util.localDate(d).getDayOfWeek().getValue() - 1].substring(0, 1).toUpperCase(Locale.ITALIAN));
+            t.setGravity(Gravity.CENTER); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14); t.setTypeface(SEMI);
+            GradientDrawable g = round(now ? TEXT : done ? WEIGHT : CARD2, 11);
+            if (next && !now) g.setStroke(dp(2), WEIGHT);
+            t.setBackground(g);
+            t.setTextColor(now || done ? BG : TEXT);
+            t.setContentDescription(capital(longDate(d)) + (done ? ", ultima iniezione" : next ? ", prossima iniezione" : "") + (now ? ", oggi" : ""));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(34), 1f);
+            if (i < 7) lp.rightMargin = dp(6);
+            strip.addView(t, lp);
+        }
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2); slp.topMargin = dp(10); slp.bottomMargin = dp(withTitle && days <= 0 ? 14 : 4);
+        c.addView(strip, slp);
+        if (withTitle && days <= 0) c.addView(primaryBtn("Registra iniezione", v -> injectionForm(null)));
+        return c;
     }
 
-
     /** Riga di piccole statistiche in colonne (etichetta grigia sopra, valore sotto). */
-    LinearLayout miniStats(List<String[]> cols) {
+    LinearLayout miniStats(String[][] cols) {
         LinearLayout r = row(); r.setGravity(Gravity.TOP);
-        r.setPadding(0, dp(6), 0, dp(2));
+        r.setPadding(0, dp(6), 0, dp(8));
         for (String[] col : cols) {
             LinearLayout cc = new LinearLayout(this); cc.setOrientation(LinearLayout.VERTICAL);
-            TextView l = new TextView(this); l.setText(col[0]); l.setTextSize(12.5f); l.setTextColor(MUTED);
-            TextView v = new TextView(this); v.setText(col[1]); v.setTextSize(16); v.setTypeface(SEMI); v.setTextColor(TEXT);
-            v.setPadding(0, dp(2), 0, 0);
+            TextView l = new TextView(this); l.setText(col[0]); l.setTextSize(15); l.setTextColor(MUTED);
+            TextView v = new TextView(this); v.setText(minus(col[1])); v.setTextSize(20); v.setTypeface(BOLD); v.setTextColor(TEXT);
             cc.addView(l); cc.addView(v);
             r.addView(cc, new LinearLayout.LayoutParams(0, -2, 1f));
         }
@@ -1038,37 +1023,29 @@ public class MainActivity extends Activity {
         return Util.fmtSigned1(v) + " kg/settimana";
     }
 
-    /** Card "Tendenza e previsione" della schermata Peso. */
+    /** Blocco "Dove stai andando" della schermata Peso. */
     LinearLayout trendCard(List<Db.Weight> weights, double target) {
-        LinearLayout c = gradientCard(WEIGHT, WEIGHT);
-        LinearLayout top = row();
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        ilp.rightMargin = dp(6);
-        top.addView(new IconView(this, "trend", WEIGHT), ilp);
-        top.addView(whiteLabel("Tendenza e previsione"));
-        c.addView(top);
+        LinearLayout c = card();
+        c.addView(heading("Dove stai andando"));
         Util.Trend t = weightTrend(weights);
         if (t == null) {
-            c.addView(whiteBody("Servono almeno 3 pesate distribuite su una settimana per calcolare la tendenza."));
+            c.addView(caption("Servono almeno 3 pesate distribuite su una settimana per calcolare la tendenza."));
             return c;
         }
-        c.addView(heroNumber(fmtKgWeek(t.kgPerWeek), 28));
-        c.addView(whiteBody("Peso di tendenza " + Util.fmt1(t.trendKg) + " kg: calcolato su " + t.points + " pesate delle ultime 4 settimane, quindi risente meno degli sbalzi del singolo giorno."));
         String f;
         switch (t.status) {
             case Util.Trend.FORECAST:
                 long days = Util.daysBetween(Util.today(), t.targetDate);
                 f = "Al ritmo attuale raggiungi " + Util.fmt1(target) + " kg intorno al " + Util.fmtDate(t.targetDate)
-                        + (days > 0 ? " (tra circa " + Math.round(days / 7.0) + " settimane)." : ".");
+                        + (days > 0 ? ", tra circa " + Math.round(days / 7.0) + " settimane." : ".");
                 break;
             case Util.Trend.REACHED: f = "Obiettivo raggiunto secondo la tendenza: ottimo lavoro!"; break;
-            case Util.Trend.NOT_LOSING: f = "In questo periodo il peso non sta scendendo: nessuna previsione per l'obiettivo."; break;
-            case Util.Trend.TOO_FAR: f = "Al ritmo attuale servirebbero più di 2 anni per l'obiettivo."; break;
-            default: f = "Imposta il peso obiettivo nelle Impostazioni per vedere quando lo raggiungerai.";
+            case Util.Trend.NOT_LOSING: f = "In questo periodo il peso non sta scendendo: nessuna previsione per l’obiettivo."; break;
+            case Util.Trend.TOO_FAR: f = "Al ritmo attuale servirebbero più di 2 anni per l’obiettivo."; break;
+            default: f = "Imposta il peso obiettivo in Altro, Profilo e obiettivi, per vedere quando lo raggiungerai.";
         }
-        TextView ft = body(f); ft.setPadding(0, dp(8), 0, dp(4));
-        c.addView(ft);
-        c.addView(caption("È una stima basata sulle ultime 4 settimane, non una promessa: il ritmo cambia nel tempo."));
+        c.addView(body(f));
+        c.addView(caption("È una stima, non una promessa: usa le " + t.points + " pesate delle ultime 4 settimane, quindi risente meno degli sbalzi del singolo giorno."));
         return c;
     }
 
@@ -1092,44 +1069,29 @@ public class MainActivity extends Activity {
 
     // ---------- PESO ----------
     void screenPeso() {
-        content.addView(header("Peso", "Il tuo andamento nel tempo"));
         List<Db.Weight> weights = db.weights();
-        LinearLayout c = card();
-        ChartView chart = new ChartView(this);
-        double target = prefDouble("targetKg", 0);
-        chart.setData(weights, target > 0 ? target : null);
-        c.addView(chart);
+        double target = prefDouble("targetKg", 0), height = prefDouble("heightCm", 0);
+        Util.Trend tr = weightTrend(weights);
+        if (weights.isEmpty()) {
+            hero(SKY_WEIGHT, null, "Peso", "", "Ancora nessuna pesata", new LandscapeView(this, BG, WEIGHT, TEXT), 120);
+        } else {
+            Db.Weight last = weights.get(weights.size() - 1);
+            ChartView chart = new ChartView(this); chart.setSide(side());
+            chart.setData(weights, target > 0 ? target : null);
+            if (tr != null && Math.abs(tr.kgPerWeek) >= 0.05)
+                hero(SKY_WEIGHT, "Peso, il tuo ritmo", minus(Util.fmtSigned1(tr.kgPerWeek)), "kg a settimana", null, chart, 280);
+            else
+                hero(SKY_WEIGHT, tr != null ? "Peso, stabile" : "Peso", Util.fmt1(last.kg), "kg", null, chart, 280);
+        }
+        content.addView(primaryBtn("Aggiungi peso", v -> weightForm(null)));
         if (!weights.isEmpty()) {
             Db.Weight last = weights.get(weights.size() - 1), first = weights.get(0);
             double min = weights.stream().mapToDouble(w -> w.kg).min().orElse(0);
-            LinearLayout stats = row();
-            String[][] cols = {{"Attuale", Util.fmt1(last.kg) + " kg"}, {"Inizio", Util.fmt1(first.kg) + " kg"}, {"Minimo", Util.fmt1(min) + " kg"}};
-            for (String[] col : cols) {
-                LinearLayout cc = new LinearLayout(this); cc.setOrientation(LinearLayout.VERTICAL);
-                cc.setGravity(Gravity.CENTER);
-                TextView lab = label(col[0]); lab.setGravity(Gravity.CENTER); lab.setPadding(0, dp(8), 0, dp(2));
-                TextView val = new TextView(this); val.setText(col[1]); val.setTextSize(19);
-                val.setTypeface(BOLD); val.setTextColor(TEXT); val.setGravity(Gravity.CENTER);
-                cc.addView(lab); cc.addView(val);
-                stats.addView(cc, new LinearLayout.LayoutParams(0, -2, 1f));
-            }
-            c.addView(stats);
-        }
-        Button addW = primaryBtn("Aggiungi peso", v -> weightForm(null));
-        View trendCard = trendCard(weights, target);
-        if (expanded()) {
-            LinearLayout side = new LinearLayout(this); side.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout hint = card();
-            hint.addView(heading("Registra il peso"));
-            hint.addView(caption("Pesati con regolarità, meglio al mattino a digiuno: l'andamento conta più del singolo giorno."));
-            side.addView(trendCard);
-            side.addView(hint);
-            side.addView(addW);
-            addTwoCol(c, side, 1.7f);
-        } else {
-            content.addView(c);
-            content.addView(trendCard);
-            content.addView(addW);
+            LinearLayout stats = card();
+            stats.addView(miniStats(new String[][]{{"Adesso", Util.fmt1(last.kg) + " kg"}, {"All’inizio", Util.fmt1(first.kg) + " kg"}, {"Minimo", Util.fmt1(min) + " kg"}}));
+            stats.addView(miniStats(new String[][]{{"In 7 giorni", changeSince(weights, 7)}, {"In 30 giorni", changeSince(weights, 30)},
+                    {"IMC", height > 0 ? Util.fmt1(last.kg / Math.pow(height / 100.0, 2)) : "—"}}));
+            addTwoCol(stats, trendCard(weights, target), 1f);
         }
         List<Db.Weight> rev = new ArrayList<>(weights);
         Collections.reverse(rev);
@@ -1137,23 +1099,23 @@ public class MainActivity extends Activity {
         for (int idx = 0; idx < rev.size(); idx++) {
             Db.Weight w = rev.get(idx);
             Db.Weight prev = idx + 1 < rev.size() ? rev.get(idx + 1) : null;
-            LinearLayout item = card();
             LinearLayout r = row();
             LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
-            TextView kgT = new TextView(this); kgT.setText(Util.fmt1(w.kg) + " kg"); kgT.setTextSize(17);
-            kgT.setTypeface(SEMI); kgT.setTextColor(TEXT);
-            col.addView(kgT);
-            String delta = prev == null ? "Prima pesata" : Util.fmtSigned1(w.kg - prev.kg) + " kg";
-            TextView dT = caption(delta + (nz(w.note).isEmpty() ? "" : "  •  " + w.note)); dT.setTextSize(13.5f);
-            if (prev != null && w.kg < prev.kg) dT.setTextColor(darker(GREEN));
-            col.addView(dT);
+            TextView dateT = body(capital(Util.fmtDateShort(w.date))); dateT.setTypeface(SEMI); dateT.setPadding(0, 0, 0, 0);
+            col.addView(dateT);
+            if (!nz(w.note).isEmpty()) col.addView(caption(w.note));
             r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView dateT = new TextView(this); dateT.setText(Util.fmtDateShort(w.date)); dateT.setTextSize(15); dateT.setTextColor(MUTED);
-            r.addView(dateT);
-            item.addView(r);
-            itemActions(item, () -> weightForm(w), () -> confirmDelete("questo peso", () -> { db.deleteWeight(w.id); showTab("peso"); }));
-            items.add(item);
+            TextView dT = caption(prev == null ? "prima pesata" : minus(Util.fmtSigned1(w.kg - prev.kg)));
+            if (prev != null && w.kg < prev.kg) dT.setTextColor(GREEN);
+            dT.setPadding(0, 0, dp(14), 0);
+            r.addView(dT);
+            TextView kgT = body(Util.fmt1(w.kg) + " kg"); kgT.setTextSize(18); kgT.setTypeface(BOLD); kgT.setPadding(0, 0, 0, 0);
+            kgT.setMinWidth(dp(82)); kgT.setGravity(Gravity.END);
+            r.addView(kgT);
+            itemActions(r, () -> weightForm(w), () -> confirmDelete("questo peso", () -> { db.deleteWeight(w.id); showTab("peso"); }));
+            items.add(r);
         }
+        if (!items.isEmpty()) content.addView(heading("Tutte le pesate"));
         addGroup(items);
     }
 
@@ -1175,40 +1137,66 @@ public class MainActivity extends Activity {
 
     // ---------- INIEZIONI ----------
     void screenIniezioni() {
-        content.addView(header("Iniezioni", "Terapia settimanale e rotazione dei siti"));
         List<Db.Injection> injs = db.injections();
-        LinearLayout c = gradientCard(WARN, CORAL);
         if (injs.isEmpty()) {
-            c.addView(whiteLabel("Prossima iniezione"));
-            c.addView(whiteBody("Nessuna iniezione registrata. Registra la prima: la prossima scadenza sarà calcolata a +7 giorni."));
+            hero(SKY_INJ, null, "Iniezioni", "", "Registra la prima: la prossima sarà dopo 7 giorni.", new LandscapeView(this, BG, WARN, TEXT), 120);
         } else {
             Db.Injection last = injs.get(injs.size() - 1);
             String due = Util.addDays(last.datetime.substring(0, 10), 7);
             long days = Util.daysBetween(Util.today(), due);
-            c.addView(whiteLabel("Prossima iniezione"));
-            TextView bt = new TextView(this); bt.setText(Util.fmtDate(due)); bt.setTextSize(34);
-            bt.setTypeface(BOLD); bt.setTextColor(TEXT);
-            bt.setPadding(0, dp(4), 0, dp(2)); c.addView(bt);
-            c.addView(whiteBody((days > 1 ? "Tra " + days + " giorni" : days == 1 ? "Domani" : days == 0 ? "Oggi!" : "In ritardo di " + (-days) + " giorni")
-                    + "  •  Sito suggerito: " + nextSite(last.site)));
-            c.addView(whiteBody("Ultima: " + Util.fmtDose(last.dose) + " mg, " + nz(last.site) + " (" + Util.fmtDateTime(last.datetime) + "). La dose è quella indicata dal tuo medico: qui la registri soltanto."));
+            String small = days < 0 ? "Iniezione in ritardo di" : days > 1 ? "Prossima iniezione tra" : "Prossima iniezione";
+            hero(SKY_INJ, small, days == 0 ? "Oggi" : days == 1 ? "Domani" : String.valueOf(Math.abs(days)),
+                    days == 0 || days == 1 ? "" : days == -1 ? "giorno" : "giorni",
+                    capital(longDate(due)) + ", " + nz(nextSite(last.site)).toLowerCase(Locale.ITALIAN), doseSteps(injs), 144);
         }
-        content.addView(c);
-        content.addView(primaryBtn("+ Registra iniezione", v -> injectionForm(null)));
+        if (!injs.isEmpty()) content.addView(injectionBlock(injs, false));
+        content.addView(primaryBtn("Registra iniezione", v -> injectionForm(null)));
+        content.addView(caption("La dose è quella indicata dal tuo medico: qui la registri soltanto."));
         List<Db.Injection> rev = new ArrayList<>(injs);
         Collections.reverse(rev);
         List<View> injItems = new ArrayList<>();
         for (Db.Injection i : rev) {
-            LinearLayout item = card();
-            item.addView(listHeader("💉", WARN, Util.fmtDose(i.dose) + " mg — " + nz(i.site),
-                    Util.fmtDateTime(i.datetime)
-                    + (nz(i.batch).isEmpty() ? "" : "  •  Lotto " + i.batch)
-                    + (nz(i.expiry).isEmpty() ? "" : "  •  Scad. " + i.expiry)
-                    + (nz(i.note).isEmpty() ? "" : "\n" + i.note), ""));
-            itemActions(item, () -> injectionForm(i), () -> confirmDelete("questa iniezione", () -> { db.deleteInjection(i.id); showTab("iniezioni"); }));
-            injItems.add(item);
+            LinearLayout r = row();
+            LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+            TextView site = body(nz(i.site)); site.setTypeface(SEMI); site.setPadding(0, 0, 0, 0);
+            col.addView(site);
+            TextView st = caption(capital(Util.fmtDateTime(i.datetime))
+                    + (nz(i.batch).isEmpty() ? "" : "\nLotto " + i.batch)
+                    + (nz(i.expiry).isEmpty() ? "" : (nz(i.batch).isEmpty() ? "\nS" : ", s") + "cadenza " + i.expiry)
+                    + (nz(i.note).isEmpty() ? "" : "\n" + i.note));
+            st.setPadding(0, 0, 0, 0); col.addView(st);
+            r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView dose = body(Util.fmtDose(i.dose) + " mg"); dose.setTextSize(18); dose.setTypeface(BOLD); dose.setPadding(dp(10), 0, 0, 0);
+            r.addView(dose);
+            itemActions(r, () -> injectionForm(i), () -> confirmDelete("questa iniezione", () -> { db.deleteInjection(i.id); showTab("iniezioni"); }));
+            injItems.add(r);
+        }
+        if (!injItems.isEmpty()) {
+            TextView h = heading("Tutte le iniezioni"); h.setPadding(0, dp(20), 0, 0); content.addView(h);
         }
         addGroup(injItems);
+    }
+
+    /** Il paesaggio delle iniezioni: un gradino a ogni cambio di dose. */
+    View doseSteps(List<Db.Injection> injs) {
+        LandscapeView land = new LandscapeView(this, BG, WARN, TEXT);
+        land.setLabelTypeface(SEMI);
+        double max = 0, min = Double.MAX_VALUE;
+        for (Db.Injection i : injs) { max = Math.max(max, i.dose); min = Math.min(min, i.dose); }
+        List<float[]> st = new ArrayList<>(); List<String> labs = new ArrayList<>();
+        double prev = -1; int n = injs.size();
+        for (int i = 0; i < n; i++) {
+            double dose = injs.get(i).dose;
+            if (dose == prev) continue;
+            st.add(new float[]{st.isEmpty() ? 0.05f : Math.min(0.9f, i / (float) n), (float) (max > min ? (dose - min) / (max - min) : 0.5)});
+            labs.add(Util.fmtDose(dose) + " mg");
+            prev = dose;
+        }
+        float[] x = new float[st.size()], y = new float[st.size()];
+        for (int i = 0; i < x.length; i++) { x[i] = st.get(i)[0]; y[i] = st.get(i)[1]; }
+        land.setSteps(y[0], x, y, labs.toArray(new String[0]), -1, null);
+        land.setContentDescription("Dosi nel tempo: " + String.join(", ", labs));
+        return land;
     }
 
     void injectionForm(Db.Injection existing) {
@@ -1216,7 +1204,7 @@ public class MainActivity extends Activity {
         String[] dt = {existing != null ? existing.datetime : Util.nowDateTime()};
         f.addView(label("Data e ora")); f.addView(dateTimeField(dt));
         EditText dose = numInput("Dose in mg (es. 0,5)", existing != null ? String.valueOf(existing.dose).replace('.', ',') : "");
-        f.addView(label("Dose (mg) — quella prescritta dal medico")); f.addView(dose);
+        f.addView(label("Dose in mg, quella prescritta dal medico")); f.addView(dose);
         LinearLayout chips = row();
         java.util.List<Button> chipBtns = new ArrayList<>();
         for (String d : new String[]{"0,25", "0,5", "1", "1,7", "2,4"}) {
@@ -1226,10 +1214,8 @@ public class MainActivity extends Activity {
                 dose.setText(d);
                 for (Button b : chipBtns) {
                     boolean sel = b == chip;
-                    GradientDrawable g = new GradientDrawable();
-                    g.setColor(sel ? WARN : CARD2); g.setCornerRadius(dp(10));
-                    b.setBackground(g);
-                    b.setTextColor(sel ? Color.WHITE : TEXT);
+                    b.setBackground(round(sel ? TEXT : CARD2, 16));
+                    b.setTextColor(sel ? BG : TEXT);
                 }
             });
             chipBtns.add(chip);
@@ -1274,92 +1260,127 @@ public class MainActivity extends Activity {
 
     // ---------- PASTI ----------
     void screenPasti() {
-        content.addView(header("Pasti", "Calorie e proteine di ogni giorno"));
         String today = Util.today();
+        List<Db.Meal> all = db.meals();
+        List<Db.Meal> todays = new ArrayList<>();
         int kcal = 0; double protein = 0;
-        for (Db.Meal m : db.meals()) if (m.datetime.startsWith(today)) { kcal += m.kcal; protein += m.protein; }
-        LinearLayout c = gradientCard(CORAL, WARN);
+        for (Db.Meal m : all) if (m.datetime.startsWith(today)) { todays.add(m); kcal += m.kcal; protein += m.protein; }
+        Collections.sort(todays, (a, b) -> a.datetime.compareTo(b.datetime));
         double kcalGoal = prefDouble("kcalGoal", 0), protGoal = prefDouble("proteinGoal", 0);
-        c.addView(whiteLabel("Totali di oggi"));
-        TextView bt = new TextView(this); bt.setText(kcal + " kcal"); bt.setTextSize(34);
-        bt.setTypeface(BOLD); bt.setTextColor(TEXT);
-        bt.setPadding(0, dp(4), 0, dp(2)); c.addView(bt);
-        if (kcalGoal > 0) c.addView(progressTrack((int) Math.min(100, kcal * 100 / kcalGoal), heroTint, CARD2));
-        c.addView(whiteBody("Proteine: " + Util.fmt1(protein) + " g" + (protGoal > 0 ? " / " + (int) protGoal + " g" : "")
-                + (kcalGoal > 0 ? "   •   Obiettivo: " + (int) kcalGoal + " kcal" : "")));
-        content.addView(c);
-        content.addView(primaryBtn("+ Aggiungi pasto", v -> mealForm(null)));
+        String prot = fmtNum(protein) + " g di proteine" + (protGoal > 0 ? " su " + (int) protGoal : "");
+        long left = Math.round(kcalGoal - kcal);
+        if (kcalGoal <= 0) hero(SKY_MEALS, "Oggi", kcal + "", "kcal", prot, mealSteps(todays, 0), 120);
+        else hero(SKY_MEALS, left >= 0 ? "Per oggi restano" : "Oltre l’obiettivo di oggi", Math.abs(left) + "", "kcal",
+                kcal + " su " + (int) kcalGoal + ", " + prot, mealSteps(todays, kcalGoal), 136);
+
+        List<View> items = new ArrayList<>();
+        for (int i = todays.size() - 1; i >= 0; i--) items.add(mealRow(todays.get(i)));
+        addGroup(items);
+        if (items.isEmpty()) {
+            TextView none = caption(all.isEmpty() ? "Nessun pasto registrato: comincia dal prossimo." : "Oggi non hai ancora registrato pasti.");
+            none.setPadding(0, dp(2), 0, dp(12)); content.addView(none);
+        }
+        content.addView(primaryBtn("Aggiungi pasto", v -> mealForm(null)));
         addWaterCard();
         addFavoritesSection();
         addWeekNutritionCard(kcalGoal, protGoal);
-        // raggruppa per giorno, più recente prima
+        // giorni precedenti, dal più recente
         Map<String, List<Db.Meal>> byDay = new HashMap<>();
-        for (Db.Meal m : db.meals()) byDay.computeIfAbsent(m.datetime.substring(0, 10), k -> new ArrayList<>()).add(m);
+        for (Db.Meal m : all) if (!m.datetime.startsWith(today)) byDay.computeIfAbsent(m.datetime.substring(0, 10), k -> new ArrayList<>()).add(m);
         List<String> days = new ArrayList<>(byDay.keySet());
         Collections.sort(days, Collections.reverseOrder());
         for (String day : days) {
-            int dk = 0; double dp = 0;
-            for (Db.Meal m : byDay.get(day)) { dk += m.kcal; dp += m.protein; }
-            TextView dayH = heading(Util.fmtDate(day) + "  •  " + dk + " kcal  •  " + Util.fmt1(dp) + " g proteine");
-            dayH.setTextSize(16); dayH.setPadding(dp(4), dp(10), 0, dp(8));
-            content.addView(dayH);
+            int dk = 0; double dg = 0;
             List<Db.Meal> meals = byDay.get(day);
-            Collections.reverse(meals);
-            List<View> mealItems = new ArrayList<>();
-            for (Db.Meal m : meals) {
-                LinearLayout item = card();
-                String mealIcon = "Colazione".equals(m.type) ? "☕" : "Pranzo".equals(m.type) ? "🥗" : "Cena".equals(m.type) ? "🍽️" : "🍎";
-                String extra = m.datetime.substring(11) + " · P " + fmtNum(m.protein) + " g"
-                        + (m.carbs > 0 ? " · C " + fmtNum(m.carbs) + " g" : "")
-                        + (m.fat > 0 ? " · G " + fmtNum(m.fat) + " g" : "")
-                        + (m.satiety > 0 ? "\nSazietà " + m.satiety + "/5" : "")
-                        + (m.nausea > 0 ? (m.satiety > 0 ? " · " : "\n") + "nausea " + m.nausea + "/5" : "")
-                        + (nz(m.note).isEmpty() ? "" : "\n" + m.note);
-                item.addView(listHeader(mealIcon, CORAL,
-                        nz(m.type) + (nz(m.descr).isEmpty() ? "" : " — " + m.descr),
-                        extra, m.kcal + " kcal"));
-                mealActions(item, m);
-                mealItems.add(item);
-            }
-            addGroup(mealItems);
+            for (Db.Meal m : meals) { dk += m.kcal; dg += m.protein; }
+            content.addView(heading(capital(longDate(day))));
+            content.addView(caption(dk + " kcal, " + fmtNum(dg) + " g di proteine"));
+            Collections.sort(meals, (a, b) -> b.datetime.compareTo(a.datetime));
+            List<View> rows = new ArrayList<>();
+            for (Db.Meal m : meals) rows.add(mealRow(m));
+            addGroup(rows);
         }
-        if (days.isEmpty()) content.addView(body("Nessun pasto registrato."));
     }
 
-    /** Acqua di oggi dentro Pasti: totale, barra, aggiunta veloce; «Dettagli» apre storico e altre quantità. */
+    /** Il paesaggio dei pasti: il terreno sale a ogni pasto, la linea puntata è l'obiettivo. */
+    View mealSteps(List<Db.Meal> todays, double goal) {
+        LandscapeView land = new LandscapeView(this, BG, LINE_MEALS, TEXT); land.setSide(side());
+        land.setLabelTypeface(SEMI);
+        double total = 0;
+        for (Db.Meal m : todays) total += m.kcal;
+        double max = Math.max(goal, Math.max(total, 1));
+        float[] x = new float[todays.size()], y = new float[todays.size()];
+        double sum = 0; float prevX = 0;
+        for (int i = 0; i < x.length; i++) {
+            java.time.LocalDateTime t = Util.localDateTime(todays.get(i).datetime);
+            double h = t == null ? 12 : t.getHour() + t.getMinute() / 60.0;
+            sum += todays.get(i).kcal;
+            // la giornata va dalle 6 alle 23; pasti vicini tengono un minimo di distanza
+            x[i] = (float) Math.max(prevX + 0.03, Math.max(0.06, Math.min(0.94, (h - 6) / 17)));
+            prevX = x[i];
+            y[i] = (float) (sum / max);
+        }
+        if (prevX > 0.96f) for (int i = 0; i < x.length; i++) x[i] *= 0.96f / prevX;
+        land.setSteps(0, x, y, null, goal > 0 ? (float) (goal / max) : -1, goal > 0 ? String.valueOf((int) goal) : null);
+        land.setContentDescription("Calorie della giornata, " + Math.round(total));
+        return land;
+    }
+
+    /** Riga di un pasto: ora, tipo e descrizione, calorie e proteine. */
+    View mealRow(Db.Meal m) {
+        LinearLayout r = row();
+        TextView time = caption(m.datetime.length() > 11 ? m.datetime.substring(11) : ""); time.setMinWidth(dp(56));
+        r.addView(time);
+        LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+        TextView n = body(nz(m.type)); n.setTypeface(SEMI); n.setPadding(0, 0, 0, 0);
+        col.addView(n);
+        String more = (m.carbs > 0 ? fmtNum(m.carbs) + " g carboidrati" : "")
+                + (m.fat > 0 ? (m.carbs > 0 ? ", " : "") + fmtNum(m.fat) + " g grassi" : "");
+        String feel = (m.satiety > 0 ? "Sazietà " + m.satiety + " su 5" : "")
+                + (m.nausea > 0 ? (m.satiety > 0 ? ", nausea " : "Nausea ") + m.nausea + " su 5" : "");
+        for (String s : new String[]{nz(m.descr), more, feel, nz(m.note)})
+            if (!s.isEmpty()) { TextView t = caption(s); t.setPadding(0, 0, 0, 0); col.addView(t); }
+        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout val = new LinearLayout(this); val.setOrientation(LinearLayout.VERTICAL); val.setGravity(Gravity.END);
+        val.setPadding(dp(10), 0, 0, 0);
+        TextView k = body(m.kcal + ""); k.setTextSize(18); k.setTypeface(BOLD); k.setPadding(0, 0, 0, 0); k.setGravity(Gravity.END);
+        val.addView(k);
+        TextView p = caption(fmtNum(m.protein) + " g prot."); p.setTextSize(14); p.setPadding(0, 0, 0, 0); p.setGravity(Gravity.END);
+        val.addView(p);
+        r.addView(val);
+        mealActions(r, m);
+        return r;
+    }
+
+    /** Acqua di oggi dentro Pasti: totale, barra, aggiunta veloce; «Storico» apre la pagina completa. */
     void addWaterCard() {
         String today = Util.today();
         int total = db.waterOn(today);
         double goal = prefDouble("waterGoal", 2000);
         LinearLayout c = card();
         LinearLayout top = row();
-        top.addView(sectionTitle("drop", ACCENT2, "Acqua · oggi"), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView more = new TextView(this); more.setText("Storico"); more.setTextSize(15); more.setTextColor(ACCENT);
-        more.setPadding(dp(8), dp(4), 0, dp(4)); more.setOnClickListener(v -> showTab("acqua"));
-        top.addView(more);
+        top.addView(heading("Acqua"), new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(valueOf(litres(total), goal > 0 ? "di " + litres(goal) + " L" : "L"));
         c.addView(top);
-        LinearLayout num = row(); num.setGravity(Gravity.BOTTOM);
-        TextView big = new TextView(this); big.setText(fmtNum(total / 1000.0)); big.setTextSize(30); big.setTypeface(BOLD); big.setTextColor(TEXT);
-        TextView of = new TextView(this); of.setText(" / " + fmtNum(goal / 1000.0) + " L" + (goal > 0 && total >= goal ? "  ✓" : ""));
-        of.setTextSize(17); of.setTextColor(MUTED); of.setPadding(0, 0, 0, dp(4));
-        num.addView(big); num.addView(of);
-        c.addView(num);
-        c.addView(progressTrack((int) Math.min(100, goal > 0 ? total * 100 / goal : 0), ACCENT2, CARD2));
+        if (goal > 0) c.addView(progressTrack((int) Math.min(100, total * 100 / goal), ACCENT2, CARD2));
+        c.addView(waterButtons("pasti"));
+        TextView more = linkRow("Storico e altre quantità", ACCENT, v -> showTab("acqua"));
+        c.addView(more);
+        content.addView(c);
+    }
+    LinearLayout waterButtons(String tab) {
         LinearLayout r = row();
         int[] amounts = {200, 250, 500};
         for (int i = 0; i < amounts.length; i++) {
             int ml = amounts[i];
-            Button b = secondaryBtn("+" + ml + " ml", v -> { db.addWater(today, ml); showTab("pasti"); });
-            b.setTextColor(ACCENT2);
-            GradientDrawable g = new GradientDrawable(); g.setColor(tint(ACCENT2, 30)); g.setCornerRadius(dp(12));
-            b.setBackground(g);
+            Button b = coloredBtn("+" + ml + " ml", ACCENT2, v -> { db.addWater(Util.today(), ml); showTab(tab); });
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, -2, 1f);
             if (i < amounts.length - 1) blp.rightMargin = dp(8);
             r.addView(b, blp);
         }
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2); rlp.topMargin = dp(4);
-        c.addView(r, rlp);
-        content.addView(c);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2); rlp.topMargin = dp(8);
+        r.setLayoutParams(rlp);
+        return r;
     }
 
     void mealForm(Db.Meal existing) {
@@ -1379,19 +1400,19 @@ public class MainActivity extends Activity {
         TextView calcInfo = caption("");
         calcInfo.setVisibility(View.GONE);
         LinearLayout calcRow = row();
-        Button aiBtn = coloredBtn("Calcola IA", VIOLET, VIOLET, null);
+        Button aiBtn = coloredBtn("Calcola IA", VIOLET, null);
         aiBtn.setOnClickListener(v -> estimateMealWithAi(descr, nutr, calcInfo, aiBtn));
         Button tableBtn = secondaryBtn("Da tabella", v -> pickFood(descr, nutr, calcInfo));
         LinearLayout.LayoutParams lpA = new LinearLayout.LayoutParams(0, -2, 1f); lpA.rightMargin = dp(8);
         calcRow.addView(aiBtn, lpA);
         calcRow.addView(tableBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-        Button photoBtn = coloredBtn("Foto del piatto", CORAL, CORAL, null);
+        Button photoBtn = coloredBtn("Foto del piatto", CORAL, null);
         photoBtn.setOnClickListener(v -> estimateMealFromPhoto(descr, nutr, calcInfo, photoBtn));
         f.addView(photoBtn);
         f.addView(calcRow); f.addView(calcInfo);
 
         f.addView(label("Calorie (kcal)")); f.addView(kcal);
-        f.addView(label("Proteine (g) — importanti durante la dieta")); f.addView(protein);
+        f.addView(label("Proteine (g), importanti durante la dieta")); f.addView(protein);
         f.addView(label("Carboidrati (g)")); f.addView(carbs);
         f.addView(label("Grassi (g)")); f.addView(fat);
         int[] satiety = {existing != null ? existing.satiety : 3};
@@ -1560,21 +1581,19 @@ public class MainActivity extends Activity {
     void addFavoritesSection() {
         JSONArray a = favMeals();
         if (a.length() == 0) return;
-        content.addView(label("Preferiti — tocca per aggiungerlo ora"));
+        content.addView(heading("Preferiti"));
         List<View> rows = new ArrayList<>();
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             int idx = i;
             LinearLayout item = card();
-            item.addView(listHeader("⭐", WARN, o.optString("descr", o.optString("type")),
-                    o.optString("type") + " · P " + fmtNum(o.optDouble("protein", 0)) + " g", o.optInt("kcal") + " kcal"));
-            item.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(o.optString("descr"))
-                    .setItems(new String[]{"Aggiungi ora", "Aggiungi e modifica", "Togli dai preferiti"}, (d, w) -> {
-                        if (w == 0) { db.saveMeal(mealFromFav(o)); toast("Pasto aggiunto."); showTab("pasti"); }
-                        else if (w == 1) mealForm(mealFromFav(o));
-                        else { removeFavorite(idx); showTab("pasti"); }
-                    }).setNegativeButton("Annulla", null).show());
+            item.addView(listHeader("star", LINE_MEALS, o.optString("descr", o.optString("type")),
+                    o.optString("type") + ", " + fmtNum(o.optDouble("protein", 0)) + " g di proteine", o.optInt("kcal") + " kcal"));
+            item.setOnClickListener(v -> actionSheet(new String[]{"Aggiungi ora", "Aggiungi e modifica", "Togli dai preferiti"}, new Runnable[]{
+                    () -> { db.saveMeal(mealFromFav(o)); toast("Pasto aggiunto."); showTab("pasti"); },
+                    () -> mealForm(mealFromFav(o)),
+                    () -> { removeFavorite(idx); showTab("pasti"); }}, 2));
             rows.add(item);
         }
         addGroup(rows);
@@ -1583,18 +1602,16 @@ public class MainActivity extends Activity {
     /** Menu di un pasto: modifica, ripeti ora, preferito, elimina. */
     void mealActions(View item, Db.Meal m) {
         item.setClickable(true);
-        View.OnClickListener open = v -> new AlertDialog.Builder(this)
-                .setItems(new String[]{"Modifica", "Ripeti adesso", "Aggiungi ai preferiti", "Elimina"}, (d, which) -> {
-                    if (which == 0) mealForm(m);
-                    else if (which == 1) {
-                        Db.Meal c = new Db.Meal();
-                        c.datetime = Util.nowDateTime(); c.type = guessMealType(); c.descr = m.descr;
-                        c.kcal = m.kcal; c.protein = m.protein; c.carbs = m.carbs; c.fat = m.fat; c.satiety = m.satiety;
-                        db.saveMeal(c); toast("Pasto ripetuto con l'ora di adesso."); showTab("pasti");
-                    } else if (which == 2) { addFavorite(m); showTab("pasti"); }
-                    else confirmDelete("questo pasto", () -> { db.deleteMeal(m.id); showTab("pasti"); });
-                })
-                .setNegativeButton("Annulla", null).show();
+        View.OnClickListener open = v -> actionSheet(new String[]{"Modifica", "Ripeti adesso", "Aggiungi ai preferiti", "Elimina"}, new Runnable[]{
+                () -> mealForm(m),
+                () -> {
+                    Db.Meal c = new Db.Meal();
+                    c.datetime = Util.nowDateTime(); c.type = guessMealType(); c.descr = m.descr;
+                    c.kcal = m.kcal; c.protein = m.protein; c.carbs = m.carbs; c.fat = m.fat; c.satiety = m.satiety;
+                    db.saveMeal(c); toast("Pasto ripetuto con l'ora di adesso."); showTab("pasti");
+                },
+                () -> { addFavorite(m); showTab("pasti"); },
+                () -> confirmDelete("questo pasto", () -> { db.deleteMeal(m.id); showTab("pasti"); })}, 3);
         item.setOnClickListener(open);
         item.setOnLongClickListener(v -> { open.onClick(v); return true; });
     }
@@ -1626,12 +1643,12 @@ public class MainActivity extends Activity {
                 + Math.round(sk / days) + " kcal e " + Math.round(sp / days) + " g di proteine al giorno."
                 + (protGoal > 0 ? " Obiettivo proteine: " + (int) protGoal + " g." : "")));
         String[] labels = last7Labels();
-        c.addView(label("Calorie" + (kcalGoal > 0 ? " — linea: obiettivo " + (int) kcalGoal : "")));
+        c.addView(label("Calorie" + (kcalGoal > 0 ? ", obiettivo " + (int) kcalGoal : "")));
         BarsView bk = new BarsView(this, CORAL);
         float[] fk = new float[7]; for (int i = 0; i < 7; i++) fk[i] = (float) k[i];
         bk.setData(fk, labels, (float) kcalGoal); bk.setSolid(true); bk.setShowValues(true, 0);
         c.addView(bk, new LinearLayout.LayoutParams(-1, dp(150)));
-        c.addView(label("Proteine (g)" + (protGoal > 0 ? " — linea: obiettivo " + (int) protGoal : "")));
+        c.addView(label("Proteine in grammi" + (protGoal > 0 ? ", obiettivo " + (int) protGoal : "")));
         BarsView bp = new BarsView(this, VIOLET);
         float[] fp = new float[7]; for (int i = 0; i < 7; i++) fp[i] = (float) p[i];
         bp.setData(fp, labels, (float) protGoal); bp.setShowValues(true, 0);
@@ -1703,6 +1720,7 @@ public class MainActivity extends Activity {
         f.addView(caption("La chiave resta solo sul telefono, cifrata. Il piano gratuito ha un limite di richieste al giorno; con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi."));
         AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Calcolo calorie con IA").setView(f)
                 .setPositiveButton("Salva", null).setNegativeButton("Annulla", null).create();
+        applyFont(f);
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String k = key.getText().toString().trim();
             if (k.length() < 20) { toast("Incolla la chiave copiata dal sito di Google (è lunga, inizia di solito con AIza)."); return; }
@@ -1746,6 +1764,7 @@ public class MainActivity extends Activity {
                 if (q.trim().isEmpty() && !fd.category.equals(cat)) { cat = fd.category; list.addView(label(cat)); }
                 list.addView(foodRow(fd, () -> askAmount(fd, dlg, descr, nutr, info, search)));
             }
+            applyFont(list);
             sv.scrollTo(0, 0);
         };
         search.addTextChangedListener(new android.text.TextWatcher() {
@@ -1766,9 +1785,9 @@ public class MainActivity extends Activity {
         r.setPadding(dp(4), dp(10), dp(4), dp(10));
         TextView n = body(fd.name); n.setPadding(0, 0, 0, 0);
         r.addView(n);
-        TextView c = caption(Math.round(fd.kcal) + " kcal per 100 " + fd.unit + "  ·  " + fd.portionLabel + " = "
-                + Math.round(fd.portion) + " " + fd.unit + " (" + Math.round(fd.kcal * fd.portion / 100) + " kcal)");
-        c.setTextSize(13); c.setPadding(0, dp(1), 0, 0);
+        TextView c = caption(Math.round(fd.kcal) + " kcal per 100 " + fd.unit + ", " + fd.portionLabel + " = "
+                + Math.round(fd.portion) + " " + fd.unit + " (" + Math.round(fd.kcal * fd.portion / 100) + "\u00A0kcal)");
+        c.setTextSize(14); c.setPadding(0, dp(1), 0, 0);
         r.addView(c);
         r.setOnClickListener(v -> onTap.run());
         r.setBackgroundResource(android.R.drawable.list_selector_background);
@@ -1785,8 +1804,8 @@ public class MainActivity extends Activity {
         TextView prev = caption("");
         Runnable upd = () -> {
             double[] v = fd.forAmount(Util.parseDouble(amount.getText().toString(), 0));
-            prev.setText(Math.round(v[0]) + " kcal  ·  proteine " + Util.fmt1(v[1]) + " g  ·  carboidrati "
-                    + Util.fmt1(v[2]) + " g  ·  grassi " + Util.fmt1(v[3]) + " g");
+            prev.setText(Math.round(v[0]) + " kcal, proteine " + Util.fmt1(v[1]) + "\u00A0g, carboidrati "
+                    + Util.fmt1(v[2]) + "\u00A0g, grassi " + Util.fmt1(v[3]) + "\u00A0g");
         };
         LinearLayout quick = row();
         double[] mult = {0.5, 1, 2};
@@ -1808,6 +1827,7 @@ public class MainActivity extends Activity {
             public void afterTextChanged(android.text.Editable e) { upd.run(); }
         });
         upd.run();
+        applyFont(f);
         new AlertDialog.Builder(this).setTitle(fd.name).setView(f)
                 .setPositiveButton("Aggiungi", (d, w) -> {
                     double q = Util.parseDouble(amount.getText().toString(), 0);
@@ -1836,7 +1856,7 @@ public class MainActivity extends Activity {
 
     // ---------- ALTRO ----------
     void screenAltro() {
-        content.addView(header("Altro", "Diario e impostazioni"));
+        pageHeader("Altro", "Diario e impostazioni");
 
         content.addView(groupLabel("Diario"));
         List<View> diario = new ArrayList<>();
@@ -1847,7 +1867,7 @@ public class MainActivity extends Activity {
         content.addView(groupLabel("Impostazioni"));
         List<View> imp = new ArrayList<>();
         String th = prefs.getString("theme", "auto");
-        imp.add(settingRow("moon", Color.rgb(88, 86, 214), "Aspetto",
+        imp.add(settingRow("moon", VIOLET, "Aspetto",
                 th.equals("light") ? "Chiaro" : th.equals("dark") ? "Scuro" : "Automatico", v -> themeSheet()));
         String tk = prefs.getString("targetKg", "");
         imp.add(settingRow("person", WEIGHT, "Profilo e obiettivi", tk.isEmpty() ? "" : tk.replace('.', ',') + " kg", v -> profileSheet()));
@@ -1856,14 +1876,13 @@ public class MainActivity extends Activity {
         imp.add(settingRow("download", GREEN, "Aggiornamenti", BuildConfig.VERSION_NAME, v -> updatesSheet()));
         addGroup(imp);
 
-        TextView foot = caption("Forma " + BuildConfig.VERSION_NAME + " · i dati restano solo su questo telefono.\n"
+        TextView foot = caption("Forma " + BuildConfig.VERSION_NAME + ". I dati restano solo su questo telefono.\n"
                 + "Non sostituisce il parere del medico: per dose e terapia segui le sue indicazioni.");
-        foot.setGravity(Gravity.CENTER); foot.setTextSize(13);
-        foot.setPadding(dp(16), dp(18), dp(16), dp(8));
+        foot.setTextSize(14); foot.setPadding(0, dp(4), 0, dp(8));
         content.addView(foot);
     }
     TextView groupLabel(String s) {
-        TextView t = label(s); t.setPadding(dp(18), dp(10), 0, dp(6)); return t;
+        TextView t = heading(s); t.setPadding(0, dp(8), 0, 0); return t;
     }
     /** Riga stile Impostazioni iPhone: icona colorata, titolo, valore in grigio, freccia. */
     LinearLayout settingRow(String icon, int color, String title, String value, View.OnClickListener l) {
@@ -1876,7 +1895,7 @@ public class MainActivity extends Activity {
         r.setOnClickListener(l);
         return r;
     }
-    /** Riga d'azione centrata o allineata, testo colorato (blu o rosso), per liste raggruppate. */
+    /** Riga d'azione, testo colorato. */
     TextView linkRow(String s, int color, View.OnClickListener l) {
         TextView t = new TextView(this); t.setText(s); t.setTextSize(16.5f); t.setTextColor(color);
         t.setMinHeight(dp(48)); t.setGravity(Gravity.CENTER_VERTICAL);
@@ -1913,7 +1932,7 @@ public class MainActivity extends Activity {
     void profileSheet() {
         LinearLayout f = formLayout();
         EditText height = numInput("Es. 175", prefs.getString("heightCm", ""));
-        f.addView(label("Altezza (cm) — per l'IMC")); f.addView(height);
+        f.addView(label("Altezza in cm, per l’IMC")); f.addView(height);
         EditText target = numInput("Es. 85", prefs.getString("targetKg", ""));
         f.addView(label("Peso obiettivo (kg)")); f.addView(target);
         EditText kcalGoal = input("Es. 1800", prefs.getString("kcalGoal", ""), InputType.TYPE_CLASS_NUMBER);
@@ -1979,7 +1998,7 @@ public class MainActivity extends Activity {
 
     // ---------- BACKUP ----------
     void screenBackup() {
-        content.addView(header("Backup", "I dati sono solo su questo telefono: tienine una copia"));
+        pageHeader("Backup", "I dati sono solo su questo telefono: tienine una copia");
 
         content.addView(groupLabel("Automatico, ogni domenica"));
         List<View> auto = new ArrayList<>();
@@ -1991,7 +2010,7 @@ public class MainActivity extends Activity {
             auto.add(linkRow("Attiva backup automatico", ACCENT, v -> chooseAutoBackupFile()));
         } else {
             String when = abLast > 0 ? new java.text.SimpleDateFormat("EEE d MMM, HH:mm", Locale.ITALIAN).format(new java.util.Date(abLast)) : "mai";
-            TextView st = body(abErr.isEmpty() ? "Attivo · ultimo backup " + when : abErr);
+            TextView st = body(abErr.isEmpty() ? "Attivo, ultimo backup " + when : abErr);
             st.setTextColor(abErr.isEmpty() ? GREEN : RED);
             auto.add(st);
             auto.add(linkRow("Fai il backup ora", ACCENT, v -> new Thread(() -> {
@@ -2031,8 +2050,8 @@ public class MainActivity extends Activity {
 
     // ---------- SINTOMI ----------
     void screenSintomi() {
-        content.addView(header("Sintomi e benessere", "Una riga al giorno per capire come stai"));
-        content.addView(primaryBtn("+ Registra oggi", v -> symptomForm(null)));
+        pageHeader("Sintomi e benessere", "Una riga al giorno per capire come stai");
+        content.addView(primaryBtn("Registra oggi", v -> symptomForm(null)));
         addNauseaByDayCard();
         List<Db.Symptom> rev = new ArrayList<>(db.symptoms());
         Collections.reverse(rev);
@@ -2040,14 +2059,23 @@ public class MainActivity extends Activity {
         if (rev.isEmpty()) content.addView(body("Nessuna registrazione. Una riga al giorno aiuta a capire come reagisci alla terapia."));
         for (Db.Symptom s : rev) {
             LinearLayout item = card();
-            item.addView(listHeader("🩺", VIOLET, Util.fmtDate(s.date),
-                    "Nausea " + s.nausea + "/5  •  Vomito " + s.vomito + "/5  •  Reflusso " + s.reflusso + "/5  •  Stipsi " + s.stipsi + "/5  •  Diarrea " + s.diarrea + "/5\n"
-                    + "Fame " + s.fame + "/5  •  Energia " + s.energia + "/5  •  Umore " + s.umore + "/5"
+            item.addView(listHeader("🩺", VIOLET, capital(longDate(s.date)),
+                    symptomText(s)
                     + (nz(s.note).isEmpty() ? "" : "\n" + s.note), ""));
             itemActions(item, () -> symptomForm(s), () -> confirmDelete("questa registrazione", () -> { db.deleteSymptom(s.id); showTab("sintomi"); }));
             symItems.add(item);
         }
         addGroup(symItems);
+    }
+
+    /** Solo i disturbi presenti, poi fame, energia e umore (tutti da 0 a 5). */
+    static String symptomText(Db.Symptom s) {
+        String[] n = {"nausea", "vomito", "reflusso", "stipsi", "diarrea"};
+        int[] v = {s.nausea, s.vomito, s.reflusso, s.stipsi, s.diarrea};
+        List<String> bad = new ArrayList<>();
+        for (int i = 0; i < n.length; i++) if (v[i] > 0) bad.add(n[i] + " " + v[i]);
+        return (bad.isEmpty() ? "Nessun disturbo" : capital(String.join(", ", bad)))
+                + "\nFame " + s.fame + ", energia " + s.energia + ", umore " + s.umore;
     }
 
     void symptomForm(Db.Symptom existing) {
@@ -2079,57 +2107,46 @@ public class MainActivity extends Activity {
 
     // ---------- ACQUA ----------
     void screenAcqua() {
-        content.addView(header("Acqua", "Oggi e ultimi 7 giorni"));
         String today = Util.today();
         int total = db.waterOn(today);
         double goal = prefDouble("waterGoal", 2000);
-        LinearLayout c = gradientCard(ACCENT2, TEAL);
-        c.addView(whiteLabel("Oggi"));
-        TextView bt = new TextView(this); bt.setText(total + " ml"); bt.setTextSize(34);
-        bt.setTypeface(BOLD); bt.setTextColor(TEXT);
-        bt.setPadding(0, dp(4), 0, dp(2)); c.addView(bt);
-        c.addView(progressTrack((int) Math.min(100, goal > 0 ? total * 100 / goal : 0), heroTint, CARD2));
-        c.addView(whiteBody("Obiettivo: " + (int) goal + " ml" + (total >= goal ? " — raggiunto!" : " (mancano " + (int) (goal - total) + " ml)")));
+        LandscapeView sea = new LandscapeView(this, BG, LINE_WATER, TEXT);
+        sea.setWater(goal > 0 ? (float) (total / goal) : 0.5f);
+        hero(SKY_WATER, "Oggi hai bevuto", litres(total), "L", goal <= 0 ? null : total >= goal ? "Obiettivo di " + litres(goal) + " L raggiunto"
+                : "Mancano " + litres(goal - total) + " L a " + litres(goal), sea, 150);
         LinearLayout leftCol = new LinearLayout(this); leftCol.setOrientation(LinearLayout.VERTICAL);
-        leftCol.addView(c);
-        LinearLayout r = row();
-        for (int ml : new int[]{200, 250, 500}) {
-            Button b = coloredBtn("+" + ml + " ml", ACCENT2, TEAL, v -> { db.addWater(today, ml); showTab("acqua"); });
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, -2, 1f);
-            blp.rightMargin = dp(8);
-            r.addView(b, blp);
-        }
-        leftCol.addView(r);
-        LinearLayout rightCol = new LinearLayout(this); rightCol.setOrientation(LinearLayout.VERTICAL);
-        EditText custom = input("Quantità personalizzata (ml)", "", InputType.TYPE_CLASS_NUMBER);
-        rightCol.addView(label("Altra quantità")); rightCol.addView(custom);
-        rightCol.addView(secondaryBtn("Aggiungi quantità personalizzata", v -> {
+        leftCol.addView(waterButtons("acqua"));
+        EditText custom = input("Quantità in ml", "", InputType.TYPE_CLASS_NUMBER);
+        leftCol.addView(label("Altra quantità")); leftCol.addView(custom);
+        leftCol.addView(secondaryBtn("Aggiungi", v -> {
             int ml = Util.parseInt(custom.getText().toString(), 0);
             if (ml <= 0 || ml > 5000) { toast("Inserisci una quantità valida in ml."); return; }
             db.addWater(today, ml); showTab("acqua");
         }));
-        rightCol.addView(coloredBtn("Azzera il totale di oggi", RED, RED, v ->
-                confirmDelete("il totale acqua di oggi", () -> { db.resetWater(today); showTab("acqua"); })));
         LinearLayout hist = card();
         hist.addView(heading("Ultimi 7 giorni"));
-        float[] vals = new float[7]; String[] labs = new String[7]; int sum = 0, ok = 0;
+        float[] vals = new float[7]; String[] labs = last7Labels(); int sum = 0, ok = 0;
         for (int i = 6; i >= 0; i--) {
-            String d = Util.addDays(today, -i);
-            int ml = db.waterOn(d);
-            vals[6 - i] = ml; sum += ml; if (goal > 0 && ml >= goal) ok++;
-            labs[6 - i] = i == 0 ? "oggi" : Util.fmtDateShort(d).substring(0, 3);
+            int ml = db.waterOn(Util.addDays(today, -i));
+            vals[6 - i] = ml / 1000f; sum += ml; if (goal > 0 && ml >= goal) ok++;
         }
         BarsView bars = new BarsView(this, ACCENT2);
-        bars.setData(vals, labs, (float) goal);
-        hist.addView(bars, new LinearLayout.LayoutParams(-1, dp(150)));
-        hist.addView(caption("Media " + (sum / 7) + " ml al giorno  •  obiettivo raggiunto " + ok + " giorni su 7"));
-        rightCol.addView(hist);
-        addTwoCol(leftCol, rightCol, 1.15f);
+        bars.setData(vals, labs, (float) goal / 1000f); bars.setShowValues(true, 1);
+        hist.addView(bars, new LinearLayout.LayoutParams(-1, dp(160)));
+        hist.addView(caption("In media " + litres(sum / 7.0) + " L al giorno" + (goal > 0 ? ", obiettivo raggiunto " + ok + (ok == 1 ? " giorno" : " giorni") + " su 7." : ".")));
+        TextView reset = linkRow("Azzera il totale di oggi", RED, v ->
+                confirmDelete("il totale acqua di oggi", () -> { db.resetWater(today); showTab("acqua"); }));
+        hist.addView(reset);
+        addTwoCol(leftCol, hist, 1f);
+    }
+    /** Millilitri in litri con al massimo due decimali: 1250 → "1,25". */
+    static String litres(double ml) {
+        return new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(Locale.ITALY)).format(ml / 1000.0);
     }
 
     // ---------- CONSIGLI IA ----------
     void screenIA() {
-        content.addView(header("Consigli IA", "Consigli su misura dai tuoi dati"));
+        pageHeader("Consigli IA", "Consigli su misura dai tuoi dati");
 
         LinearLayout ask = card();
         ask.addView(heading("Chiedi un consiglio"));
@@ -2139,10 +2156,11 @@ public class MainActivity extends Activity {
         Button b30 = aiDays == 30 ? primaryBtn("Ultimi 30 giorni", null) : secondaryBtn("Ultimi 30 giorni", null);
         b7.setOnClickListener(v -> { aiDays = 7; showTab("ia"); });
         b30.setOnClickListener(v -> { aiDays = 30; showTab("ia"); });
-        LinearLayout.LayoutParams lp7 = new LinearLayout.LayoutParams(0, -2, 1f); lp7.rightMargin = dp(8);
+        LinearLayout.LayoutParams lp7 = new LinearLayout.LayoutParams(0, -1, 1f); lp7.rightMargin = dp(8);
         toggle.addView(b7, lp7);
-        toggle.addView(b30, new LinearLayout.LayoutParams(0, -2, 1f));
-        ask.addView(toggle);
+        toggle.addView(b30, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2); tlp.topMargin = dp(10);
+        ask.addView(toggle, tlp);
         EditText question = input("Es. Come posso aumentare le proteine senza nausea?", "",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         ask.addView(label("La tua domanda (facoltativa)")); ask.addView(question);
@@ -2151,12 +2169,13 @@ public class MainActivity extends Activity {
         for (int i = 0; i < sugg.length; i++) {
             String q = sugg[i];
             Button c = secondaryBtn(q, v -> question.setText(q));
-            c.setTextSize(13); c.setMinHeight(dp(38)); c.setMinimumHeight(dp(38)); c.setPadding(dp(6), 0, dp(6), 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            c.setTextSize(14); c.setMinHeight(dp(48)); c.setMinimumHeight(dp(48)); c.setPadding(dp(6), dp(4), dp(6), dp(4));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f); // alti uguali anche se uno va a capo
             if (i < sugg.length - 1) lp.rightMargin = dp(6);
             chips.addView(c, lp);
         }
-        ask.addView(chips);
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(-1, -2); chlp.topMargin = dp(4); chlp.bottomMargin = dp(8);
+        ask.addView(chips, chlp);
 
         EditText preview = input("Dati inviati", buildSummary(aiDays, ""),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -2215,9 +2234,9 @@ public class MainActivity extends Activity {
         api.addView(heading("Impostazioni IA"));
         String curEp = prefs.getString("aiEndpoint", ""), curModel = prefs.getString("aiModel", "");
         api.addView(caption(aiConfigured()
-                ? "Configurata: " + (AiRetry.isGemini(curEp) ? "Google Gemini" : curEp) + " · " + curModel
+                ? "Configurata: " + (AiRetry.isGemini(curEp) ? "Google Gemini" : curEp) + ", " + curModel
                 : "Non ancora configurata. Il modo più semplice è Google Gemini, gratis: tocca il pulsante qui sotto."));
-        api.addView(coloredBtn("Usa Google Gemini (gratis)", TEAL, TEAL, v -> setupGeminiDialog(() -> showTab("ia"))));
+        api.addView(coloredBtn("Usa Google Gemini (gratis)", ACCENT, v -> setupGeminiDialog(() -> showTab("ia"))));
         api.addView(caption("La chiave resta solo sul telefono, cifrata. Con il piano gratuito Google può usare i testi inviati per migliorare i suoi servizi."));
         LinearLayout adv = formLayout();
         adv.setVisibility(View.GONE);

@@ -9,8 +9,8 @@ cd "$(dirname "$0")"
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$ANDROID_HOME/build-tools/34.0.0"
 ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
-VERSION_NAME="${VERSION_NAME:-1.5.5}"
-VERSION_CODE="${VERSION_CODE:-16}"
+VERSION_NAME="${VERSION_NAME:-1.6.0}"
+VERSION_CODE="${VERSION_CODE:-17}"
 OUT="${OUT:-PercorsoPeso-v${VERSION_NAME}.apk}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -30,6 +30,7 @@ sed 's|<manifest |<manifest package="it.alfredo.wegovytracker" |' app/src/main/A
 "$BT/aapt2" link -o "$WORK/unsigned.apk" -I "$ANDROID_JAR" \
   --manifest "$WORK/AndroidManifest.xml" \
   --java "$WORK/gen" \
+  -A app/src/main/assets \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
   --min-sdk-version 26 --target-sdk-version 34 \
   "$WORK/res.zip"

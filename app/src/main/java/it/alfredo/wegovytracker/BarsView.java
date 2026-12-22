@@ -24,11 +24,12 @@ public class BarsView extends View {
         super(ctx);
         this.color = color;
         float d = getResources().getDisplayMetrics().density;
-        text.setColor(MainActivity.MUTED); text.setTextSize(11.5f * d);
+        text.setColor(MainActivity.MUTED); text.setTextSize(13f * d);
+        text.setTypeface(MainActivity.REG);
         text.setTextAlign(Paint.Align.CENTER);
-        goalPaint.setColor(MainActivity.GREEN); goalPaint.setStyle(Paint.Style.STROKE);
-        goalPaint.setStrokeWidth(1.4f * d);
-        goalPaint.setPathEffect(new DashPathEffect(new float[]{5f * d, 4f * d}, 0));
+        goalPaint.setColor(MainActivity.MUTED); goalPaint.setStyle(Paint.Style.STROKE);
+        goalPaint.setStrokeWidth(2.5f * d); goalPaint.setStrokeCap(Paint.Cap.ROUND);
+        goalPaint.setPathEffect(new DashPathEffect(new float[]{1, 7f * d}, 0));
         setMinimumHeight((int) (150 * d));
     }
 
@@ -49,13 +50,13 @@ public class BarsView extends View {
         float max = goal;
         for (float v : values) max = Math.max(max, v);
         if (max <= 0) max = 1;
-        float slot = w / n, bw = Math.min(28f * d, slot * 0.55f);
+        float slot = w / n, bw = Math.min(34f * d, slot * 0.66f);
         for (int i = 0; i < n; i++) {
             float cx = slot * i + slot / 2f;
             float bh = (h - padT - padB) * values[i] / max;
             boolean reached = goal > 0 && values[i] >= goal;
             bar.setColor(solid || i == n - 1 || reached ? color : Color.argb(90, Color.red(color), Color.green(color), Color.blue(color)));
-            if (bh > 0) c.drawRoundRect(new RectF(cx - bw / 2f, h - padB - Math.max(bh, 4f * d), cx + bw / 2f, h - padB), 5f * d, 5f * d, bar);
+            if (bh > 0) c.drawRoundRect(new RectF(cx - bw / 2f, h - padB - Math.max(bh, 4f * d), cx + bw / 2f, h - padB), 8f * d, 8f * d, bar);
             if (showValues && values[i] > 0) {
                 String t = decimals == 0 ? String.valueOf(Math.round(values[i]))
                         : String.format(java.util.Locale.ITALY, "%." + decimals + "f", values[i]);
