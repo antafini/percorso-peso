@@ -2122,19 +2122,7 @@ public class MainActivity extends Activity {
             e.setTextColor(RED); content.addView(e);
         }
 
-        if (!h.beats.isEmpty() || !h.resting.isEmpty()) {
-            LinearLayout c = card();
-            c.addView(heading("Battito"));
-            boolean rest = !h.resting.isEmpty(); // il riposo si confronta meglio: gli allenamenti non lo alzano
-            Map<String, Double> m = rest ? h.resting : h.beatAverages();
-            double week = HealthData.average(m, Util.addDays(today, -6), today), before = HealthData.average(m, Util.addDays(today, -29), Util.addDays(today, -7));
-            if (week > 0) c.addView(caption((rest ? "A riposo" : "Media del giorno") + ", ultimi 7 giorni: " + Math.round(week) + " bpm"
-                    + (before > 0 ? ". Nelle 3 settimane prima: " + Math.round(before) + "." : ".")
-                    + " Con Wegovy può salire un po’: se resta alto, parlane col medico."));
-            c.addView(label(rest ? "A riposo, bpm" : "Media del giorno, bpm"));
-            addHealthBars(c, HealthData.lastDays(m, today, 7, 1), WARN, 0);
-            content.addView(c);
-        }
+        addBeatCard(h, false);
         if (!h.sleepMin.isEmpty()) {
             LinearLayout c = card();
             c.addView(heading("Sonno"));
@@ -2217,6 +2205,25 @@ public class MainActivity extends Activity {
         BarsView b = new BarsView(this, color);
         b.setData(v, last7Labels(), 0); b.setSolid(true); b.setShowValues(true, decimals);
         c.addView(b, new LinearLayout.LayoutParams(-1, dp(140)));
+    }
+
+    /** Battito degli ultimi 7 giorni; in Salute la media di oggi è già nella testata. */
+    void addBeatCard(HealthData h, boolean withToday) {
+        if (h.beats.isEmpty() && h.resting.isEmpty()) return;
+        String today = Util.today();
+        LinearLayout c = card();
+        c.addView(heading("Battito"));
+        HealthData.Beat now = h.beats.get(today);
+        if (withToday && now != null) c.addView(miniStats(new String[][]{{"Oggi", now.avg + " bpm"}, {"Minimo", now.min + " bpm"}, {"Massimo", now.max + " bpm"}}));
+        boolean rest = !h.resting.isEmpty(); // il riposo si confronta meglio: gli allenamenti non lo alzano
+        Map<String, Double> m = rest ? h.resting : h.beatAverages();
+        double week = HealthData.average(m, Util.addDays(today, -6), today), before = HealthData.average(m, Util.addDays(today, -29), Util.addDays(today, -7));
+        if (week > 0) c.addView(caption((rest ? "A riposo" : "Media del giorno") + ", ultimi 7 giorni: " + Math.round(week) + " bpm"
+                + (before > 0 ? ". Nelle 3 settimane prima: " + Math.round(before) + "." : ".")
+                + " Con Wegovy può salire un po’: se resta alto, parlane col medico."));
+        c.addView(label(rest ? "A riposo, bpm" : "Media del giorno, bpm"));
+        addHealthBars(c, HealthData.lastDays(m, today, 7, 1), WARN, 0);
+        content.addView(c);
     }
 
     void addPressureCard(List<Db.Pressure> l) {
@@ -2316,7 +2323,7 @@ public class MainActivity extends Activity {
     }
 
     void screenCorpo() {
-        boolean linked = HealthReader.anyGranted(this, HealthReader.BODY);
+        boolean linked = HealthReader.readable(this);
         if (linked) refreshIfOld();
         List<Db.Body> l = bodyList();
         List<Db.Weight> ws = db.weights();
@@ -2327,7 +2334,7 @@ public class MainActivity extends Activity {
         }
         if (fat != null) hero(SKY_BODY, "Massa grassa", Util.fmt1(fat.fat), "%",
                 capital(Util.fmtDateTime(fat.datetime)) + (fat.fatKg() > 0 ? ", " + Util.fmt1(fat.fatKg()) + " kg" : ""), fatZone(l), 120);
-        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa e massa muscolare", new LandscapeView(this, BG, GREEN, TEXT), 100);
+        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa, muscoli e battito", new LandscapeView(this, BG, GREEN, TEXT), 100);
 
         if (!ws.isEmpty() || fat != null || muscle != null) content.addView(miniStats(new String[][]{
                 {"Peso", ws.isEmpty() ? "—" : Util.fmt1(ws.get(ws.size() - 1).kg) + " kg"},
@@ -2337,12 +2344,18 @@ public class MainActivity extends Activity {
         if (change != null) content.addView(body(change));
         content.addView(primaryBtn(muscle == null ? "Aggiungi massa muscolare" : "Aggiungi misura", v -> bodyForm(null)));
         if (linked && health == null) content.addView(caption("Leggo i dati dell’orologio…"));
-        if (health != null && !health.bodyErrors.isEmpty()) {
-            TextView e = caption("Non sono riuscito a leggere: " + String.join(", ", health.bodyErrors) + ".");
+        java.util.Set<String> errors = new java.util.LinkedHashSet<>();
+        if (health != null) {
+            errors.addAll(health.bodyErrors);
+            for (String x : health.errors) if (x.startsWith("battito")) errors.add(x);
+        }
+        if (!errors.isEmpty()) {
+            TextView e = caption("Non sono riuscito a leggere: " + String.join(", ", errors) + ".");
             e.setTextColor(RED); content.addView(e);
         }
 
         if (!HealthReader.allGranted(this, HealthReader.BODY)) addBodyLink();
+        if (health != null) addBeatCard(health, true);
 
         if (!l.isEmpty()) {
             content.addView(heading("Tutte le misure"));
@@ -2413,11 +2426,11 @@ public class MainActivity extends Activity {
         if (!HealthReader.supported()) {
             c.addView(caption("Per leggere le misure dell’orologio serve Android 14 o successivo. Intanto puoi scriverle a mano."));
         } else {
-            c.addView(caption("Forma può leggere la massa grassa. Il peso resta quello che scrivi tu. In Samsung Health, Impostazioni, Connessione Salute, permetti di condividerla, poi tocca Collega."));
+            c.addView(caption("Forma può leggere la massa grassa e il battito. Il peso resta quello che scrivi tu. In Samsung Health, Impostazioni, Connessione Salute, permetti di condividerli, poi tocca Collega."));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
             c.addView(coloredBtn("Collega", GREEN, v -> {
                 if (prefs.getInt("bodyAsked", 0) >= 2) { openHealthSettings(); return; }
-                requestPermissions(HealthReader.BODY, REQ_BODY);
+                requestPermissions(new String[]{HealthReader.FAT, HealthReader.BEAT, HealthReader.REST}, REQ_BODY);
             }), lp);
         }
         content.addView(c);
