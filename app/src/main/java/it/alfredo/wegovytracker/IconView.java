@@ -35,7 +35,7 @@ public class IconView extends View {
             case "home": case "scale": case "syringe": case "meal": case "more": case "drop":
             case "heart": case "sparkles": case "gear": case "flame": case "bolt": case "calendar":
             case "clock": case "chevron": case "trend": case "plus": case "target":
-            case "moon": case "bell": case "person": case "cloud": case "download": case "star":
+            case "moon": case "bell": case "person": case "cloud": case "download": case "star": case "pulse":
                 return true;
             default:
                 return false;
@@ -55,6 +55,9 @@ public class IconView extends View {
         fill.setColor(color);
         Path p = new Path();
         switch (name) {
+            case "pulse":
+                p.moveTo(2.5f, 12.5f); p.lineTo(7, 12.5f); p.lineTo(9.6f, 5); p.lineTo(14.2f, 19.5f); p.lineTo(16.8f, 12.5f); p.lineTo(21.5f, 12.5f);
+                c.drawPath(p, stroke); break;
             case "star":
                 for (int i = 0; i < 10; i++) {
                     double a = Math.toRadians(-90 + i * 36); float r = i % 2 == 0 ? 9f : 4.2f;

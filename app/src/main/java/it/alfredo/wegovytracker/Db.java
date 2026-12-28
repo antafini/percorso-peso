@@ -15,7 +15,8 @@ import java.util.List;
 /** Database locale SQLite: tutti i dati restano sul telefono. */
 public class Db extends SQLiteOpenHelper {
     private static final String NAME = "percorso_peso.db";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
+    private static final String CREATE_PRESSURE = "CREATE TABLE pressure(id INTEGER PRIMARY KEY AUTOINCREMENT, datetime TEXT NOT NULL, sys INTEGER NOT NULL, dia INTEGER NOT NULL, pulse INTEGER, note TEXT)";
 
     public Db(Context ctx) { super(ctx, NAME, null, VERSION); }
 
@@ -25,10 +26,11 @@ public class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE meals(id INTEGER PRIMARY KEY AUTOINCREMENT, datetime TEXT NOT NULL, type TEXT, descr TEXT, kcal INTEGER, protein REAL, carbs REAL, fat REAL, satiety INTEGER, nausea INTEGER, note TEXT)");
         db.execSQL("CREATE TABLE symptoms(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT UNIQUE NOT NULL, nausea INTEGER, vomito INTEGER, reflusso INTEGER, stipsi INTEGER, diarrea INTEGER, fame INTEGER, energia INTEGER, umore INTEGER, note TEXT)");
         db.execSQL("CREATE TABLE water(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, ml INTEGER NOT NULL)");
+        db.execSQL(CREATE_PRESSURE);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
-        // Schema v1. Quando si aumenta VERSION aggiungere qui le migrazioni
-        // (es. if (o < 2) db.execSQL("ALTER TABLE ...")) senza cancellare i dati.
+        // Migrazioni: una riga per versione, senza cancellare i dati.
+        if (o < 2) db.execSQL(CREATE_PRESSURE);
     }
 
     // ---- modelli semplici ----
@@ -36,6 +38,9 @@ public class Db extends SQLiteOpenHelper {
     public static class Injection { public long id; public String datetime, site, batch, expiry, note; public double dose; }
     public static class Meal { public long id; public String datetime, type, descr, note; public int kcal, satiety, nausea; public double protein, carbs, fat; }
     public static class Symptom { public long id; public String date, note; public int nausea, vomito, reflusso, stipsi, diarrea, fame, energia, umore; }
+
+    /** Pressione in mmHg; fromWatch = letta da Connessione Salute, non salvata qui. */
+    public static class Pressure { public long id; public String datetime, note; public int sys, dia, pulse; public boolean fromWatch; }
 
     // ---- peso ----
     public long saveWeight(long id, String date, double kg, String note) {
@@ -124,6 +129,23 @@ public class Db extends SQLiteOpenHelper {
     }
     public void resetWater(String date) { getWritableDatabase().delete("water", "date=?", new String[]{date}); }
 
+    // ---- pressione scritta a mano ----
+    static boolean validPressure(int sys, int dia) { return sys >= 60 && sys <= 280 && dia >= 30 && dia <= 180 && dia < sys; }
+    public long savePressure(Pressure p) {
+        ContentValues v = new ContentValues();
+        v.put("datetime", p.datetime); v.put("sys", p.sys); v.put("dia", p.dia); v.put("pulse", p.pulse); v.put("note", p.note);
+        SQLiteDatabase db = getWritableDatabase();
+        if (p.id > 0) { db.update("pressure", v, "id=?", new String[]{"" + p.id}); return p.id; }
+        return db.insert("pressure", null, v);
+    }
+    public List<Pressure> pressures() {
+        List<Pressure> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().query("pressure", null, null, null, null, null, "datetime ASC, id ASC");
+        while (c.moveToNext()) { Pressure p = new Pressure(); p.id = c.getLong(0); p.datetime = c.getString(1); p.sys = c.getInt(2); p.dia = c.getInt(3); p.pulse = c.getInt(4); p.note = c.getString(5); out.add(p); }
+        c.close(); return out;
+    }
+    public void deletePressure(long id) { getWritableDatabase().delete("pressure", "id=?", new String[]{"" + id}); }
+
     // ---- export / import JSON ----
     public String exportJson() throws Exception {
         JSONObject root = new JSONObject();
@@ -145,6 +167,9 @@ public class Db extends SQLiteOpenHelper {
         while (c.moveToNext()) wa.put(new JSONObject().put("date", c.getString(1)).put("ml", c.getInt(2)));
         c.close();
         root.put("water", wa);
+        JSONArray bp = new JSONArray();
+        for (Pressure x : pressures()) bp.put(new JSONObject().put("datetime", x.datetime).put("sys", x.sys).put("dia", x.dia).put("pulse", x.pulse).put("note", nz(x.note)));
+        root.put("pressure", bp);
         return root.toString(2);
     }
 
@@ -171,6 +196,12 @@ public class Db extends SQLiteOpenHelper {
             if (s != null) for (int i = 0; i < s.length(); i++) { JSONObject o = s.getJSONObject(i); Symptom x = new Symptom(); x.date = o.getString("date"); x.nausea = o.optInt("nausea"); x.vomito = o.optInt("vomito"); x.reflusso = o.optInt("reflusso"); x.stipsi = o.optInt("stipsi"); x.diarrea = o.optInt("diarrea"); x.fame = o.optInt("fame"); x.energia = o.optInt("energia"); x.umore = o.optInt("umore"); x.note = o.optString("note"); saveSymptom(x); count++; }
             JSONArray wa = root.optJSONArray("water");
             if (wa != null) for (int i = 0; i < wa.length(); i++) { JSONObject o = wa.getJSONObject(i); addWater(o.getString("date"), o.getInt("ml")); count++; }
+            // i backup fatti prima della 1.7 non hanno la pressione: in quel caso resta quella che c'è
+            JSONArray bp = root.optJSONArray("pressure");
+            if (bp != null) {
+                db.delete("pressure", null, null);
+                for (int i = 0; i < bp.length(); i++) { JSONObject o = bp.getJSONObject(i); Pressure x = new Pressure(); x.datetime = o.getString("datetime"); x.sys = o.getInt("sys"); x.dia = o.getInt("dia"); x.pulse = o.optInt("pulse"); x.note = o.optString("note"); savePressure(x); count++; }
+            }
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         return count;
@@ -179,13 +210,18 @@ public class Db extends SQLiteOpenHelper {
     private static void validateImport(JSONObject root) throws Exception {
         if (root.optJSONArray("weights") == null && root.optJSONArray("injections") == null
                 && root.optJSONArray("meals") == null && root.optJSONArray("symptoms") == null
-                && root.optJSONArray("water") == null)
+                && root.optJSONArray("water") == null && root.optJSONArray("pressure") == null)
             throw new IllegalArgumentException("Il file non sembra un backup di Forma.");
         checkDates(root.optJSONArray("weights"), "date", false, "peso");
         checkDates(root.optJSONArray("injections"), "datetime", true, "iniezione");
         checkDates(root.optJSONArray("meals"), "datetime", true, "pasto");
         checkDates(root.optJSONArray("symptoms"), "date", false, "sintomi");
         checkDates(root.optJSONArray("water"), "date", false, "acqua");
+        JSONArray bp = root.optJSONArray("pressure");
+        checkDates(bp, "datetime", true, "pressione");
+        if (bp != null) for (int i = 0; i < bp.length(); i++)
+            if (!validPressure(bp.getJSONObject(i).getInt("sys"), bp.getJSONObject(i).getInt("dia")))
+                throw new IllegalArgumentException("Pressione non valida alla riga " + (i + 1) + ".");
         JSONArray w = root.optJSONArray("weights");
         if (w != null) for (int i = 0; i < w.length(); i++) {
             double kg = w.getJSONObject(i).getDouble("kg");
@@ -207,6 +243,7 @@ public class Db extends SQLiteOpenHelper {
         for (Weight x : weights()) sb.append("peso;").append(x.date).append(";").append(x.kg).append(";").append(csv(x.note)).append("\n");
         for (Injection x : injections()) sb.append("iniezione;").append(x.datetime).append(";").append(x.dose).append(" mg ").append(csv(x.site)).append(";").append(csv(x.note)).append("\n");
         for (Meal x : meals()) sb.append("pasto;").append(x.datetime).append(";").append(x.kcal).append(" kcal ").append(x.protein).append("g proteine;").append(csv(x.type + " " + x.descr)).append("\n");
+        for (Pressure x : pressures()) sb.append("pressione;").append(x.datetime).append(";").append(x.sys).append("/").append(x.dia).append(" mmHg").append(x.pulse > 0 ? " " + x.pulse + " bpm" : "").append(";").append(csv(x.note)).append("\n");
         return sb.toString();
     }
     private static String nz(String s) { return s == null ? "" : s; }

@@ -6,6 +6,13 @@
     <!-- aggiornamenti installati direttamente dall'app (solo APK firmati con la stessa chiave) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Connessione Salute (Android 14+): sola lettura dei dati dell'orologio, chiesta dalla schermata Salute -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+
     <!-- Android 11+: per trovare l'app fotocamera da usare con "Foto del pasto" -->
     <queries>
         <intent>
@@ -32,6 +39,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- obbligatoria per i permessi salute: spiega perché l'app chiede quei dati -->
+        <activity-alias
+            android:name=".HealthPermissionUsage"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".WeeklyReceiver" android:exported="false" />
         <provider
