@@ -71,6 +71,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.8.3** — Corpo: tolta la massa muscolare, restano peso, massa grassa e battito.
 - **v1.8.2** — Battito anche nel tab Corpo.
 - **v1.8.1** — Corpo: solo massa grassa (da Connessione Salute) e massa muscolare (a mano), tolta la massa magra.
 - **v1.8.0** — Nuovo tab Corpo: peso dal diario, massa grassa e massa magra da Connessione Salute, muscoli scritti a mano. Da Connessione Salute si leggono solo battito, sonno, massa grassa e massa magra: tolti pressione (resta a mano) e passi.
@@ -153,7 +154,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.8.2.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.8.3.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

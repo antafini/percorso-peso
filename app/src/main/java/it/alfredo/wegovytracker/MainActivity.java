@@ -2304,14 +2304,15 @@ public class MainActivity extends Activity {
         return sb.length() == start ? "" : sb.append("\n").toString();
     }
 
-    // ---------- CORPO (peso, massa grassa e muscoli dall'orologio o scritti a mano) ----------
+    // ---------- CORPO (peso dal diario, massa grassa e battito dall'orologio) ----------
     void refreshIfOld() {
         if (health == null || System.currentTimeMillis() - health.loadedAt > 5 * 60000L) refreshHealth();
     }
 
     /** Misure del corpo dell'orologio e scritte a mano, dalla più recente, con il peso di quel giorno. */
     List<Db.Body> bodyList() {
-        List<Db.Body> l = new ArrayList<>(db.bodies());
+        List<Db.Body> l = new ArrayList<>();
+        for (Db.Body b : db.bodies()) if (b.fat > 0) l.add(b); // la 1.8.0 salvava anche i soli muscoli: restano nel backup
         if (health != null) l.addAll(health.bodies);
         List<Db.Weight> ws = db.weights();
         for (Db.Body b : l) if (b.kg <= 0) { // l'ultima pesata del diario entro due settimane
@@ -2327,22 +2328,16 @@ public class MainActivity extends Activity {
         if (linked) refreshIfOld();
         List<Db.Body> l = bodyList();
         List<Db.Weight> ws = db.weights();
-        Db.Body fat = null, muscle = null;
-        for (Db.Body b : l) {
-            if (fat == null && b.fat > 0) fat = b;
-            if (muscle == null && b.muscle > 0) muscle = b;
-        }
+        Db.Body fat = l.isEmpty() ? null : l.get(0);
         if (fat != null) hero(SKY_BODY, "Massa grassa", Util.fmt1(fat.fat), "%",
                 capital(Util.fmtDateTime(fat.datetime)) + (fat.fatKg() > 0 ? ", " + Util.fmt1(fat.fatKg()) + " kg" : ""), fatZone(l), 120);
-        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa, muscoli e battito", new LandscapeView(this, BG, GREEN, TEXT), 100);
+        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa e battito", new LandscapeView(this, BG, GREEN, TEXT), 100);
 
-        if (!ws.isEmpty() || fat != null || muscle != null) content.addView(miniStats(new String[][]{
+        if (!ws.isEmpty() || fat != null) content.addView(miniStats(new String[][]{
                 {"Peso", ws.isEmpty() ? "—" : Util.fmt1(ws.get(ws.size() - 1).kg) + " kg"},
-                {"Massa grassa", fat != null && fat.fatKg() > 0 ? Util.fmt1(fat.fatKg()) + " kg" : "—"},
-                {"Muscolare", muscle != null ? Util.fmt1(muscle.muscle) + " kg" : "—"}}));
+                {"Massa grassa", fat != null && fat.fatKg() > 0 ? Util.fmt1(fat.fatKg()) + " kg" : "—"}}));
         String change = bodyChange(l);
         if (change != null) content.addView(body(change));
-        content.addView(primaryBtn(muscle == null ? "Aggiungi massa muscolare" : "Aggiungi misura", v -> bodyForm(null)));
         if (linked && health == null) content.addView(caption("Leggo i dati dell’orologio…"));
         java.util.Set<String> errors = new java.util.LinkedHashSet<>();
         if (health != null) {
@@ -2367,7 +2362,6 @@ public class MainActivity extends Activity {
                 col.addView(t);
                 List<String> parts = new ArrayList<>();
                 if (b.fatKg() > 0) parts.add("massa grassa " + Util.fmt1(b.fatKg()) + " kg");
-                if (b.muscle > 0) parts.add("massa muscolare " + Util.fmt1(b.muscle) + " kg");
                 String sub = capital(String.join(", ", parts));
                 col.addView(caption((sub.isEmpty() ? "" : sub + "\n") + (b.fromWatch ? "Da Samsung Health" : "Scritta a mano")
                         + (nz(b.note).isEmpty() ? "" : "\n" + b.note)));
@@ -2380,25 +2374,18 @@ public class MainActivity extends Activity {
             if (l.size() > 8) content.addView(linkRow(allBodies ? "Mostra solo le ultime" : "Mostra tutte (" + l.size() + ")", ACCENT,
                     v -> { allBodies = !allBodies; showTab("corpo"); }));
         }
-        content.addView(caption("La massa grassa arriva da Samsung Health. La massa muscolare va scritta a mano: Samsung Health te la mostra, ma Connessione Salute non la passa alle altre app.\n\n"
-                + "Le misure dell’orologio cambiano con l’acqua che hai bevuto: falle sempre alla stessa ora, meglio al mattino a digiuno, e guarda l’andamento più del singolo valore."));
+        content.addView(linkRow("Scrivi la massa grassa a mano", ACCENT, v -> bodyForm(null)));
+        content.addView(caption("Le misure dell’orologio cambiano con l’acqua che hai bevuto: falle sempre alla stessa ora, meglio al mattino a digiuno, e guarda l’andamento più del singolo valore."));
         if (linked) content.addView(linkRow("Gestisci i permessi", ACCENT, v -> openHealthSettings()));
     }
     boolean allBodies;
 
-    /** Variazione dalla prima misura: ogni valore si confronta con la sua prima volta. */
+    /** Variazione della massa grassa dalla prima misura. */
     String bodyChange(List<Db.Body> l) {
-        Db.Body f1 = null, f2 = null, m1 = null, m2 = null;
-        for (Db.Body b : l) { // dalla più recente
-            if (b.fatKg() > 0) { if (f2 == null) f2 = b; f1 = b; }
-            if (b.muscle > 0) { if (m2 == null) m2 = b; m1 = b; }
-        }
-        List<String> out = new ArrayList<>();
-        if (f1 != null && Util.daysBetween(f1.datetime, f2.datetime) > 0)
-            out.add("Massa grassa " + minus(Util.fmtSigned1(f2.fatKg() - f1.fatKg())) + "\u00A0kg dal " + monthDay(f1.datetime) + ".");
-        if (m1 != null && Util.daysBetween(m1.datetime, m2.datetime) > 0)
-            out.add("Massa muscolare " + minus(Util.fmtSigned1(m2.muscle - m1.muscle)) + "\u00A0kg dal " + monthDay(m1.datetime) + ".");
-        return out.isEmpty() ? null : String.join("\n", out);
+        Db.Body first = null, last = null;
+        for (Db.Body b : l) if (b.fatKg() > 0) { if (last == null) last = b; first = b; } // dalla più recente
+        if (first == null || Util.daysBetween(first.datetime, last.datetime) < 1) return null;
+        return "Massa grassa " + minus(Util.fmtSigned1(last.fatKg() - first.fatKg())) + "\u00A0kg dal " + monthDay(first.datetime) + ".";
     }
     static String monthDay(String iso) {
         return Util.localDate(iso.substring(0, 10)).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.ITALY));
@@ -2442,17 +2429,14 @@ public class MainActivity extends Activity {
         f.addView(label("Data e ora")); f.addView(dateTimeField(dt));
         EditText fat = numInput("Es. 28,5", existing != null && existing.fat > 0 ? fmtNum(existing.fat) : "");
         f.addView(label("Massa grassa (%)")); f.addView(fat);
-        EditText mus = numInput("Es. 34,2", existing != null && existing.muscle > 0 ? fmtNum(existing.muscle) : "");
-        f.addView(label("Massa muscolare (kg)")); f.addView(mus);
         EditText note = input("Nota (facoltativa)", existing != null ? existing.note : "", InputType.TYPE_CLASS_TEXT);
         f.addView(label("Nota")); f.addView(note);
-        f.addView(caption("Basta uno dei due valori. Il peso lo prendo dal diario."));
-        dialogForm("Misura", f, () -> {
-            String ft = fat.getText().toString().trim(), mt = mus.getText().toString().trim();
+        f.addView(caption("Il peso lo prendo dal diario."));
+        dialogForm("Massa grassa", f, () -> {
             Db.Body b = new Db.Body();
             b.id = existing != null ? existing.id : 0; b.datetime = dt[0]; b.note = note.getText().toString().trim();
-            b.fat = ft.isEmpty() ? 0 : Util.parseDouble(ft, -1); b.muscle = mt.isEmpty() ? 0 : Util.parseDouble(mt, -1);
-            if (!Db.validBody(b.fat, b.muscle)) { toast("Controlla i valori: massa grassa da 2 a 75%, muscolare da 5 a 120 kg. Ne serve almeno uno."); return; }
+            b.fat = Util.parseDouble(fat.getText().toString().trim(), 0); b.muscle = existing != null ? existing.muscle : 0;
+            if (b.fat <= 0 || !Db.validBody(b.fat, b.muscle)) { toast("Scrivi una massa grassa tra 2 e 75%."); return; }
             db.saveBody(b); toast("Misura salvata."); showTab("corpo");
         });
     }
