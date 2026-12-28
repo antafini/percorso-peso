@@ -30,12 +30,32 @@ class HealthData {
     /** Nomi dei dati che non si è riusciti a leggere (permesso dato ma lettura fallita). */
     final List<String> errors = new ArrayList<>();
     final Map<String, Beat> beats = new TreeMap<>();
-    final Map<String, Double> resting = new TreeMap<>(), steps = new TreeMap<>();
+    final Map<String, Double> resting = new TreeMap<>();
     Map<String, Double> sleepMin = new TreeMap<>();
-    final List<Db.Pressure> pressures = new ArrayList<>();
+
+    // schermata Corpo
+    final List<String> bodyErrors = new ArrayList<>();
+    final List<Db.Body> bodies = new ArrayList<>();
+    /** Massa magra per giorno, prima di unirla alle misure. */
+    final Map<String, Double> lean = new TreeMap<>();
+
+    /** Unisce a ogni misura del grasso la massa magra dello stesso giorno. */
+    void joinBody() {
+        for (Db.Body b : bodies) {
+            String day = b.datetime.substring(0, 10);
+            Double l = lean.remove(day);
+            if (l != null) b.lean = l;
+        }
+        for (Map.Entry<String, Double> e : lean.entrySet()) { // massa magra senza il grasso
+            Db.Body b = new Db.Body();
+            b.datetime = e.getKey() + " 12:00"; b.lean = e.getValue(); b.fromWatch = true;
+            bodies.add(b);
+        }
+        lean.clear();
+    }
 
     boolean isEmpty() {
-        return beats.isEmpty() && resting.isEmpty() && steps.isEmpty() && sleepMin.isEmpty() && pressures.isEmpty();
+        return beats.isEmpty() && resting.isEmpty() && sleepMin.isEmpty();
     }
     Map<String, Double> beatAverages() {
         Map<String, Double> m = new TreeMap<>();

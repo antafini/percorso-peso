@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
     // palette "Discesa": valori impostati da applyPalette() (chiaro o scuro)
     static int BG, CARD, CARD2, TEXT, MUTED, ACCENT, ACCENT2, WARN, VIOLET,
             CORAL, WEIGHT, GREEN, RED, LINE, CHEVRON,
-            SKY_WEIGHT, SKY_MEALS, SKY_INJ, SKY_WATER, SKY_MORE, LINE_MEALS, LINE_WATER;
+            SKY_WEIGHT, SKY_MEALS, SKY_INJ, SKY_WATER, SKY_MORE, SKY_BODY, LINE_MEALS, LINE_WATER;
     static boolean DARK;
     static { applyPalette(false); }
 
@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
             GREEN = Color.rgb(24, 128, 66); RED = Color.rgb(200, 38, 28);
             LINE = Color.rgb(236, 226, 238); CHEVRON = Color.rgb(176, 158, 182);
             SKY_WEIGHT = Color.rgb(255, 148, 104); SKY_MEALS = Color.rgb(255, 198, 63);
-            SKY_INJ = Color.rgb(255, 166, 186); SKY_WATER = Color.rgb(196, 231, 252); SKY_MORE = Color.rgb(214, 190, 240);
+            SKY_INJ = Color.rgb(255, 166, 186); SKY_WATER = Color.rgb(196, 231, 252); SKY_MORE = Color.rgb(214, 190, 240); SKY_BODY = Color.rgb(178, 228, 190);
             LINE_MEALS = CORAL; LINE_WATER = Color.rgb(92, 184, 240);
         } else {
             BG = Color.rgb(23, 11, 28); CARD = Color.rgb(37, 21, 43); CARD2 = Color.rgb(54, 34, 61);
@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
             GREEN = Color.rgb(102, 214, 142); RED = Color.rgb(255, 118, 107);
             LINE = Color.rgb(55, 36, 62); CHEVRON = Color.rgb(125, 104, 132);
             SKY_WEIGHT = Color.rgb(90, 29, 103); SKY_MEALS = Color.rgb(104, 64, 0);
-            SKY_INJ = Color.rgb(112, 24, 64); SKY_WATER = Color.rgb(12, 62, 96); SKY_MORE = Color.rgb(62, 44, 112);
+            SKY_INJ = Color.rgb(112, 24, 64); SKY_WATER = Color.rgb(12, 62, 96); SKY_MORE = Color.rgb(62, 44, 112); SKY_BODY = Color.rgb(20, 74, 50);
             LINE_MEALS = Color.rgb(255, 198, 63); LINE_WATER = Color.rgb(31, 122, 178);
         }
     }
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
     int aiDays = 7;
 
     static final int REQ_EXPORT = 101, REQ_IMPORT = 102, REQ_CSV = 103, REQ_NOTIF = 104,
-            REQ_PHOTO_CAMERA = 105, REQ_PHOTO_PICK = 106, REQ_AUTOBACKUP = 107, REQ_HEALTH = 108;
+            REQ_PHOTO_CAMERA = 105, REQ_PHOTO_PICK = 106, REQ_AUTOBACKUP = 107, REQ_HEALTH = 108, REQ_BODY = 109;
     /** Callback del modulo pasto in attesa della foto (fotocamera o galleria). */
     PhotoCallback pendingPhoto;
     interface PhotoCallback { void got(String jpegBase64); }
@@ -170,9 +170,10 @@ public class MainActivity extends Activity {
         super.onResume();
         UpdateChecker.resumePendingInstall(this);
         // di ritorno da Samsung Health o dai permessi: dati e pulsanti aggiornati
-        if ("salute".equals(currentTab) && health != null && System.currentTimeMillis() - health.loadedAt > 10000) {
-            if (HealthReader.anyGranted(this)) refreshHealth(); else { health = null; showTab("salute"); }
-        } else if ("salute".equals(currentTab) && health == null && !healthLoading) showTab("salute");
+        if (!"salute".equals(currentTab) && !"corpo".equals(currentTab)) return;
+        if (health != null && System.currentTimeMillis() - health.loadedAt > 10000) {
+            if (HealthReader.readable(this)) refreshHealth(); else { health = null; showTab(currentTab); }
+        } else if (health == null && !healthLoading) showTab(currentTab);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -263,7 +264,7 @@ public class MainActivity extends Activity {
     void buildNav() {
         navBar.removeAllViews();
         boolean exp = expanded();
-        String[][] tabs = {{"home", "home", "Home"}, {"peso", "scale", "Peso"}, {"iniezioni", "syringe", "Iniezioni"}, {"pasti", "meal", "Pasti"}, {"altro", "more", "Altro"}};
+        String[][] tabs = {{"home", "home", "Home"}, {"peso", "scale", "Peso"}, {"corpo", "person", "Corpo"}, {"iniezioni", "syringe", "Iniezioni"}, {"pasti", "meal", "Pasti"}, {"altro", "more", "Altro"}};
         for (String[] t : tabs) {
             boolean active = t[0].equals(currentTab) || t[0].equals(parentTab(currentTab));
             int col = active ? TEXT : MUTED;
@@ -316,6 +317,7 @@ public class MainActivity extends Activity {
             case "peso": screenPeso(); break;
             case "iniezioni": screenIniezioni(); break;
             case "pasti": screenPasti(); break;
+            case "corpo": screenCorpo(); break;
             case "altro": screenAltro(); break;
             case "sintomi": screenSintomi(); break;
             case "salute": screenSalute(); break;
@@ -2061,7 +2063,7 @@ public class MainActivity extends Activity {
     }
 
     // ---------- SINTOMI ----------
-    // ---------- SALUTE (dati dell'orologio da Connessione Salute, pressione anche a mano) ----------
+    // ---------- SALUTE (battito e sonno da Connessione Salute, pressione a mano) ----------
     HealthData health;
     boolean healthLoading, allPressures;
 
@@ -2079,26 +2081,25 @@ public class MainActivity extends Activity {
         else loadHealth(r);
     }
     void refreshHealth() {
-        if (healthLoading || !HealthReader.anyGranted(this)) return;
+        if (healthLoading || !HealthReader.readable(this)) return;
         loadHealth(() -> {
-            if (!currentTab.equals("salute")) return;
+            if (!currentTab.equals("salute") && !currentTab.equals("corpo")) return;
             int y = scrollView.getScrollY();
-            showTab("salute");
+            showTab(currentTab);
             scrollView.post(() -> scrollView.scrollTo(0, y));
         });
     }
 
-    /** Misure scritte a mano e misure dell'orologio insieme, dalla più recente. */
+    /** Pressioni scritte a mano, dalla più recente. */
     List<Db.Pressure> allPressureList() {
         List<Db.Pressure> l = new ArrayList<>(db.pressures());
-        if (health != null) l.addAll(health.pressures);
         Collections.sort(l, (a, b) -> b.datetime.compareTo(a.datetime));
         return l;
     }
 
     void screenSalute() {
         boolean linked = HealthReader.anyGranted(this);
-        if (linked && (health == null || System.currentTimeMillis() - health.loadedAt > 5 * 60000L)) refreshHealth();
+        if (linked) refreshIfOld();
         HealthData h = health != null ? health : new HealthData();
         String today = Util.today();
         List<Db.Pressure> bps = allPressureList();
@@ -2106,7 +2107,7 @@ public class MainActivity extends Activity {
         if (now != null) hero(SKY_MORE, "Battito medio di oggi", now.avg + "", "bpm", "Da " + now.min + " a " + now.max, beatZone(h), 120);
         else if (!bps.isEmpty()) hero(SKY_MORE, "Ultima pressione", bps.get(0).sys + "/" + bps.get(0).dia, "mmHg",
                 capital(Util.fmtDateTime(bps.get(0).datetime)), beatZone(h), 110);
-        else pageHeader("Salute", "Battito, pressione, sonno e passi");
+        else pageHeader("Salute", "Battito, sonno e pressione");
 
         if (!linked) addWatchLink();
         else if (health == null) content.addView(caption("Leggo i dati dell’orologio…"));
@@ -2121,7 +2122,6 @@ public class MainActivity extends Activity {
             e.setTextColor(RED); content.addView(e);
         }
 
-        addPressureCard(bps);
         if (!h.beats.isEmpty() || !h.resting.isEmpty()) {
             LinearLayout c = card();
             c.addView(heading("Battito"));
@@ -2144,21 +2144,12 @@ public class MainActivity extends Activity {
             addHealthBars(c, HealthData.lastDays(h.sleepMin, today, 7, 60), VIOLET, 1);
             content.addView(c);
         }
-        if (!h.steps.isEmpty()) {
-            LinearLayout c = card();
-            c.addView(heading("Passi"));
-            double avg = HealthData.average(h.steps, Util.addDays(today, -7), Util.addDays(today, -1));
-            if (avg > 0) c.addView(caption("In media " + String.format(Locale.ITALY, "%,d", Math.round(avg)) + " al giorno, oggi escluso."));
-            c.addView(label("Migliaia di passi"));
-            addHealthBars(c, HealthData.lastDays(h.steps, today, 7, 1000), GREEN, 1);
-            content.addView(c);
-        }
-
+        addPressureCard(bps);
         LinearLayout ai = card();
         Switch sw = switchRow("Usa questi dati nei Consigli IA", prefs.getBoolean("aiHealth", false));
         sw.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("aiHealth", on).apply());
         ai.addView(sw);
-        ai.addView(caption("Se lo attivi, battito, pressione, sonno e passi vengono inviati al servizio IA insieme al resto del riepilogo quando chiedi un consiglio."));
+        ai.addView(caption("Se lo attivi, battito, sonno e pressione vengono inviati al servizio IA insieme al resto del riepilogo quando chiedi un consiglio."));
         content.addView(ai);
         if (linked) {
             content.addView(linkRow("Gestisci i permessi", ACCENT, v -> openHealthSettings()));
@@ -2167,7 +2158,7 @@ public class MainActivity extends Activity {
         content.addView(caption("Forma legge soltanto, non scrive nulla in Connessione Salute. I dati dell’orologio non vengono copiati nei backup."));
     }
 
-    static final String SAMSUNG_STEPS = "Apri Samsung Health, vai in Impostazioni, Connessione Salute, e permetti di condividere battito, pressione, sonno e passi. I primi dati possono arrivare dopo qualche minuto.";
+    static final String SAMSUNG_STEPS = "Apri Samsung Health, vai in Impostazioni, Connessione Salute, e permetti di condividere battito e sonno. I primi dati possono arrivare dopo qualche minuto.";
 
     void addWatchLink() {
         LinearLayout c = card();
@@ -2176,7 +2167,7 @@ public class MainActivity extends Activity {
             c.addView(caption("Per leggere i dati del Galaxy Watch serve Android 14 o successivo: questo telefono ha Android " + Build.VERSION.RELEASE
                     + ". Intanto puoi scrivere la pressione a mano."));
         } else {
-            c.addView(caption("Forma può leggere battito, pressione, sonno e passi che l’orologio manda a Samsung Health.\n\n1. " + SAMSUNG_STEPS
+            c.addView(caption("Forma può leggere il battito e il sonno che l’orologio manda a Samsung Health.\n\n1. " + SAMSUNG_STEPS
                     + "\n2. Torna qui, tocca Collega e scegli cosa far leggere a Forma."));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
             c.addView(primaryBtn("Collega", v -> {
@@ -2197,12 +2188,14 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
-        if (req != REQ_HEALTH) return;
-        boolean ok = HealthReader.anyGranted(this);
-        prefs.edit().putInt("healthAsked", ok ? 0 : prefs.getInt("healthAsked", 0) + 1).apply();
-        if (!ok) toast("Nessun permesso dato: puoi riprovare quando vuoi.");
+        if (req != REQ_HEALTH && req != REQ_BODY) return;
+        boolean isBody = req == REQ_BODY;
+        boolean ok = isBody ? HealthReader.allGranted(this, HealthReader.BODY) : HealthReader.anyGranted(this);
+        String asked = isBody ? "bodyAsked" : "healthAsked";
+        prefs.edit().putInt(asked, ok ? 0 : prefs.getInt(asked, 0) + 1).apply();
+        if (!ok) toast(isBody ? "Mancano dei permessi: puoi riprovare quando vuoi." : "Nessun permesso dato: puoi riprovare quando vuoi.");
         health = null;
-        showTab("salute");
+        showTab(isBody ? "corpo" : "salute");
     }
 
     /** Il terreno della testata: battito medio degli ultimi giorni, se c'è. */
@@ -2247,11 +2240,11 @@ public class MainActivity extends Activity {
             LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
             TextView t = body(capital(Util.fmtDateTime(p.datetime))); t.setTypeface(SEMI); t.setPadding(0, 0, 0, 0);
             col.addView(t);
-            String sub = p.fromWatch ? "Dall’orologio" : "Scritta a mano" + (p.pulse > 0 ? ", " + p.pulse + " bpm" : "");
-            col.addView(caption(sub + (nz(p.note).isEmpty() ? "" : "\n" + p.note)));
+            String sub = (p.pulse > 0 ? p.pulse + " bpm" : "") + (p.pulse > 0 && !nz(p.note).isEmpty() ? "\n" : "") + nz(p.note);
+            if (!sub.isEmpty()) col.addView(caption(sub));
             r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
             r.addView(valueOf(p.sys + "/" + p.dia, ""));
-            if (!p.fromWatch) itemActions(r, () -> pressureForm(p), () -> confirmDelete("questa misura", () -> { db.deletePressure(p.id); showTab("salute"); }));
+            itemActions(r, () -> pressureForm(p), () -> confirmDelete("questa misura", () -> { db.deletePressure(p.id); showTab("salute"); }));
             rows.add(r);
         }
         addGroup(rows);
@@ -2285,7 +2278,7 @@ public class MainActivity extends Activity {
 
     /** Parte del riepilogo per l'IA, solo se l'utente l'ha attivata in Salute. */
     String healthSummary(String from, String today) {
-        StringBuilder sb = new StringBuilder("SALUTE (orologio e misure scritte a mano)\n");
+        StringBuilder sb = new StringBuilder("SALUTE (battito e sonno dall'orologio, pressione scritta a mano)\n");
         int start = sb.length();
         List<String> pts = new ArrayList<>(); double s = 0, d = 0;
         for (Db.Pressure p : allPressureList()) if (p.datetime.compareTo(from) >= 0) {
@@ -2296,13 +2289,156 @@ public class MainActivity extends Activity {
                 .append(" misure; più recenti: ").append(String.join("; ", pts.subList(0, Math.min(10, n)))).append("\n");
         if (health != null) {
             double b = HealthData.average(health.beatAverages(), from, today), r = HealthData.average(health.resting, from, today),
-                    sl = HealthData.average(health.sleepMin, from, today), st = HealthData.average(health.steps, from, Util.addDays(today, -1));
+                    sl = HealthData.average(health.sleepMin, from, today);
             if (b > 0) sb.append("- Battito medio: ").append(Math.round(b)).append(" bpm\n");
             if (r > 0) sb.append("- Battito a riposo: ").append(Math.round(r)).append(" bpm\n");
             if (sl > 0) sb.append("- Sonno medio: ").append(HealthData.duration(sl)).append(" a notte\n");
-            if (st > 0) sb.append("- Passi medi al giorno: ").append(Math.round(st)).append("\n");
         }
         return sb.length() == start ? "" : sb.append("\n").toString();
+    }
+
+    // ---------- CORPO (peso, massa grassa e muscoli dall'orologio o scritti a mano) ----------
+    void refreshIfOld() {
+        if (health == null || System.currentTimeMillis() - health.loadedAt > 5 * 60000L) refreshHealth();
+    }
+
+    /** Misure del corpo dell'orologio e scritte a mano, dalla più recente, con il peso di quel giorno. */
+    List<Db.Body> bodyList() {
+        List<Db.Body> l = new ArrayList<>(db.bodies());
+        if (health != null) l.addAll(health.bodies);
+        List<Db.Weight> ws = db.weights();
+        for (Db.Body b : l) if (b.kg <= 0) { // l'ultima pesata del diario entro due settimane
+            String day = b.datetime.substring(0, 10);
+            for (Db.Weight w : ws) if (w.date.compareTo(day) <= 0 && Util.daysBetween(w.date, day) <= 14) b.kg = w.kg;
+        }
+        Collections.sort(l, (a, b) -> b.datetime.compareTo(a.datetime));
+        return l;
+    }
+
+    void screenCorpo() {
+        boolean linked = HealthReader.anyGranted(this, HealthReader.BODY);
+        if (linked) refreshIfOld();
+        List<Db.Body> l = bodyList();
+        List<Db.Weight> ws = db.weights();
+        Db.Body fat = null, muscle = null, lean = null;
+        for (Db.Body b : l) {
+            if (fat == null && b.fat > 0) fat = b;
+            if (muscle == null && b.muscle > 0) muscle = b;
+            if (lean == null && b.leanKg() > 0) lean = b;
+        }
+        if (fat != null) hero(SKY_BODY, "Massa grassa", Util.fmt1(fat.fat), "%",
+                capital(Util.fmtDateTime(fat.datetime)) + (fat.fatKg() > 0 ? ", " + Util.fmt1(fat.fatKg()) + " kg" : ""), fatZone(l), 120);
+        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa e muscoli", new LandscapeView(this, BG, GREEN, TEXT), 100);
+
+        if (!ws.isEmpty() || fat != null || muscle != null) content.addView(miniStats(new String[][]{
+                {"Peso", ws.isEmpty() ? "—" : Util.fmt1(ws.get(ws.size() - 1).kg) + " kg"},
+                {"Grasso", fat != null && fat.fatKg() > 0 ? Util.fmt1(fat.fatKg()) + " kg" : "—"},
+                muscle != null ? new String[]{"Muscoli", Util.fmt1(muscle.muscle) + " kg"}
+                        : new String[]{"Massa magra", lean != null ? Util.fmt1(lean.leanKg()) + " kg" : "—"}}));
+        String change = bodyChange(l);
+        if (change != null) content.addView(body(change));
+        content.addView(primaryBtn("Aggiungi misura", v -> bodyForm(null)));
+        if (linked && health == null) content.addView(caption("Leggo i dati dell’orologio…"));
+        if (health != null && !health.bodyErrors.isEmpty()) {
+            TextView e = caption("Non sono riuscito a leggere: " + String.join(", ", health.bodyErrors) + ".");
+            e.setTextColor(RED); content.addView(e);
+        }
+
+        if (!HealthReader.allGranted(this, HealthReader.BODY)) addBodyLink();
+
+        if (!l.isEmpty()) {
+            content.addView(heading("Tutte le misure"));
+            List<View> rows = new ArrayList<>();
+            for (Db.Body b : l.subList(0, allBodies ? l.size() : Math.min(8, l.size()))) {
+                LinearLayout r = row();
+                LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+                TextView t = body(capital(Util.fmtDateTime(b.datetime))); t.setTypeface(SEMI); t.setPadding(0, 0, 0, 0);
+                col.addView(t);
+                List<String> parts = new ArrayList<>();
+                if (b.fatKg() > 0) parts.add("grasso " + Util.fmt1(b.fatKg()) + " kg");
+                if (b.muscle > 0) parts.add("muscoli " + Util.fmt1(b.muscle) + " kg");
+                else if (b.leanKg() > 0) parts.add("massa magra " + Util.fmt1(b.leanKg()) + " kg");
+                String sub = capital(String.join(", ", parts));
+                col.addView(caption((sub.isEmpty() ? "" : sub + "\n") + (b.fromWatch ? "Da Samsung Health" : "Scritta a mano")
+                        + (nz(b.note).isEmpty() ? "" : "\n" + b.note)));
+                r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+                if (b.fat > 0) r.addView(valueOf(Util.fmt1(b.fat) + "%", ""));
+                if (!b.fromWatch) itemActions(r, () -> bodyForm(b), () -> confirmDelete("questa misura", () -> { db.deleteBody(b.id); showTab("corpo"); }));
+                rows.add(r);
+            }
+            addGroup(rows);
+            if (l.size() > 8) content.addView(linkRow(allBodies ? "Mostra solo le ultime" : "Mostra tutte (" + l.size() + ")", ACCENT,
+                    v -> { allBodies = !allBodies; showTab("corpo"); }));
+        }
+        content.addView(caption("La massa magra è tutto ciò che non è grasso: muscoli, ma anche acqua e ossa. Connessione Salute non prevede il dato dei soli muscoli: se lo vedi in Samsung Health puoi scriverlo con Aggiungi misura.\n\n"
+                + "Le misure dell’orologio cambiano con l’acqua che hai bevuto: falle sempre alla stessa ora, meglio al mattino a digiuno, e guarda l’andamento più del singolo valore."));
+        if (linked) content.addView(linkRow("Gestisci i permessi", ACCENT, v -> openHealthSettings()));
+    }
+    boolean allBodies;
+
+    /** Confronto tra la prima e l'ultima misura che hanno il grasso in kg. */
+    String bodyChange(List<Db.Body> l) {
+        Db.Body last = null, first = null;
+        for (Db.Body b : l) if (b.fatKg() > 0) { if (last == null) last = b; first = b; }
+        if (last == null || Util.daysBetween(first.datetime, last.datetime) < 1) return null;
+        return "Dal " + monthDay(first.datetime) + ": grasso " + minus(Util.fmtSigned1(last.fatKg() - first.fatKg())) + " kg, massa magra "
+                + minus(Util.fmtSigned1(last.leanKg() - first.leanKg())) + " kg.";
+    }
+    static String monthDay(String iso) {
+        return Util.localDate(iso.substring(0, 10)).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.ITALY));
+    }
+
+    /** Il terreno della testata: massa grassa nel tempo. */
+    View fatZone(List<Db.Body> l) {
+        LandscapeView land = new LandscapeView(this, BG, GREEN, TEXT);
+        List<Db.Body> f = new ArrayList<>();
+        for (Db.Body b : l) if (b.fat > 0 && f.size() < 30) f.add(0, b);
+        long span = f.size() < 2 ? 0 : minutes(f.get(0), f.get(f.size() - 1));
+        if (span <= 0) return land;
+        float[] x = new float[f.size()], y = new float[f.size()];
+        for (int i = 0; i < x.length; i++) { x[i] = 0.86f * minutes(f.get(0), f.get(i)) / span; y[i] = (float) f.get(i).fat; }
+        land.setCurve(x, y, x.length - 1);
+        return land;
+    }
+    private static long minutes(Db.Body a, Db.Body b) {
+        return java.time.temporal.ChronoUnit.MINUTES.between(Util.localDateTime(a.datetime), Util.localDateTime(b.datetime));
+    }
+
+    void addBodyLink() {
+        LinearLayout c = card();
+        c.addView(heading("Collega l’orologio"));
+        if (!HealthReader.supported()) {
+            c.addView(caption("Per leggere le misure dell’orologio serve Android 14 o successivo. Intanto puoi scriverle a mano."));
+        } else {
+            c.addView(caption("Forma può leggere massa grassa e massa magra. Il peso resta quello che scrivi tu. In Samsung Health, Impostazioni, Connessione Salute, permetti di condividerli, poi tocca Collega."));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
+            c.addView(coloredBtn("Collega", GREEN, v -> {
+                if (prefs.getInt("bodyAsked", 0) >= 2) { openHealthSettings(); return; }
+                requestPermissions(HealthReader.BODY, REQ_BODY);
+            }), lp);
+        }
+        content.addView(c);
+    }
+
+    void bodyForm(Db.Body existing) {
+        LinearLayout f = formLayout();
+        String[] dt = {existing != null ? existing.datetime : Util.nowDateTime()};
+        f.addView(label("Data e ora")); f.addView(dateTimeField(dt));
+        EditText fat = numInput("Es. 28,5", existing != null && existing.fat > 0 ? fmtNum(existing.fat) : "");
+        f.addView(label("Massa grassa (%)")); f.addView(fat);
+        EditText mus = numInput("Es. 34,2", existing != null && existing.muscle > 0 ? fmtNum(existing.muscle) : "");
+        f.addView(label("Muscoli (kg)")); f.addView(mus);
+        EditText note = input("Nota (facoltativa)", existing != null ? existing.note : "", InputType.TYPE_CLASS_TEXT);
+        f.addView(label("Nota")); f.addView(note);
+        f.addView(caption("Basta uno dei due valori. Il peso lo prendo dal diario."));
+        dialogForm("Misura", f, () -> {
+            String ft = fat.getText().toString().trim(), mt = mus.getText().toString().trim();
+            Db.Body b = new Db.Body();
+            b.id = existing != null ? existing.id : 0; b.datetime = dt[0]; b.note = note.getText().toString().trim();
+            b.fat = ft.isEmpty() ? 0 : Util.parseDouble(ft, -1); b.muscle = mt.isEmpty() ? 0 : Util.parseDouble(mt, -1);
+            if (!Db.validBody(b.fat, b.muscle)) { toast("Controlla i valori: grasso da 2 a 75%, muscoli da 5 a 120 kg. Ne serve almeno uno."); return; }
+            db.saveBody(b); toast("Misura salvata."); showTab("corpo");
+        });
     }
 
     void screenSintomi() {

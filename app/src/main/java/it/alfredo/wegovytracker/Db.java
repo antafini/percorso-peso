@@ -15,7 +15,8 @@ import java.util.List;
 /** Database locale SQLite: tutti i dati restano sul telefono. */
 public class Db extends SQLiteOpenHelper {
     private static final String NAME = "percorso_peso.db";
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
+    private static final String CREATE_BODY = "CREATE TABLE body(id INTEGER PRIMARY KEY AUTOINCREMENT, datetime TEXT NOT NULL, fat REAL, muscle REAL, note TEXT)";
     private static final String CREATE_PRESSURE = "CREATE TABLE pressure(id INTEGER PRIMARY KEY AUTOINCREMENT, datetime TEXT NOT NULL, sys INTEGER NOT NULL, dia INTEGER NOT NULL, pulse INTEGER, note TEXT)";
 
     public Db(Context ctx) { super(ctx, NAME, null, VERSION); }
@@ -27,10 +28,12 @@ public class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE symptoms(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT UNIQUE NOT NULL, nausea INTEGER, vomito INTEGER, reflusso INTEGER, stipsi INTEGER, diarrea INTEGER, fame INTEGER, energia INTEGER, umore INTEGER, note TEXT)");
         db.execSQL("CREATE TABLE water(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, ml INTEGER NOT NULL)");
         db.execSQL(CREATE_PRESSURE);
+        db.execSQL(CREATE_BODY);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
         // Migrazioni: una riga per versione, senza cancellare i dati.
         if (o < 2) db.execSQL(CREATE_PRESSURE);
+        if (o < 3) db.execSQL(CREATE_BODY);
     }
 
     // ---- modelli semplici ----
@@ -39,8 +42,15 @@ public class Db extends SQLiteOpenHelper {
     public static class Meal { public long id; public String datetime, type, descr, note; public int kcal, satiety, nausea; public double protein, carbs, fat; }
     public static class Symptom { public long id; public String date, note; public int nausea, vomito, reflusso, stipsi, diarrea, fame, energia, umore; }
 
-    /** Pressione in mmHg; fromWatch = letta da Connessione Salute, non salvata qui. */
-    public static class Pressure { public long id; public String datetime, note; public int sys, dia, pulse; public boolean fromWatch; }
+    /** Pressione in mmHg, scritta a mano. */
+    public static class Pressure { public long id; public String datetime, note; public int sys, dia, pulse; }
+
+    /** Composizione corporea: grasso in %, il resto in kg, 0 = non misurato. kg e lean non sono salvati. */
+    public static class Body {
+        public long id; public String datetime, note; public double fat, muscle, kg, lean; public boolean fromWatch;
+        double fatKg() { return fat > 0 && kg > 0 ? kg * fat / 100 : 0; }
+        double leanKg() { return lean > 0 ? lean : fat > 0 && kg > 0 ? kg - fatKg() : 0; }
+    }
 
     // ---- peso ----
     public long saveWeight(long id, String date, double kg, String note) {
@@ -146,6 +156,25 @@ public class Db extends SQLiteOpenHelper {
     }
     public void deletePressure(long id) { getWritableDatabase().delete("pressure", "id=?", new String[]{"" + id}); }
 
+    // ---- composizione corporea scritta a mano ----
+    static boolean validBody(double fat, double muscle) {
+        return (fat == 0 || fat >= 2 && fat <= 75) && (muscle == 0 || muscle >= 5 && muscle <= 120) && fat + muscle > 0;
+    }
+    public long saveBody(Body b) {
+        ContentValues v = new ContentValues();
+        v.put("datetime", b.datetime); v.put("fat", b.fat); v.put("muscle", b.muscle); v.put("note", b.note);
+        SQLiteDatabase db = getWritableDatabase();
+        if (b.id > 0) { db.update("body", v, "id=?", new String[]{"" + b.id}); return b.id; }
+        return db.insert("body", null, v);
+    }
+    public List<Body> bodies() {
+        List<Body> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().query("body", null, null, null, null, null, "datetime ASC, id ASC");
+        while (c.moveToNext()) { Body b = new Body(); b.id = c.getLong(0); b.datetime = c.getString(1); b.fat = c.getDouble(2); b.muscle = c.getDouble(3); b.note = c.getString(4); out.add(b); }
+        c.close(); return out;
+    }
+    public void deleteBody(long id) { getWritableDatabase().delete("body", "id=?", new String[]{"" + id}); }
+
     // ---- export / import JSON ----
     public String exportJson() throws Exception {
         JSONObject root = new JSONObject();
@@ -170,6 +199,9 @@ public class Db extends SQLiteOpenHelper {
         JSONArray bp = new JSONArray();
         for (Pressure x : pressures()) bp.put(new JSONObject().put("datetime", x.datetime).put("sys", x.sys).put("dia", x.dia).put("pulse", x.pulse).put("note", nz(x.note)));
         root.put("pressure", bp);
+        JSONArray bo = new JSONArray();
+        for (Body x : bodies()) bo.put(new JSONObject().put("datetime", x.datetime).put("fat", x.fat).put("muscle", x.muscle).put("note", nz(x.note)));
+        root.put("body", bo);
         return root.toString(2);
     }
 
@@ -202,6 +234,11 @@ public class Db extends SQLiteOpenHelper {
                 db.delete("pressure", null, null);
                 for (int i = 0; i < bp.length(); i++) { JSONObject o = bp.getJSONObject(i); Pressure x = new Pressure(); x.datetime = o.getString("datetime"); x.sys = o.getInt("sys"); x.dia = o.getInt("dia"); x.pulse = o.optInt("pulse"); x.note = o.optString("note"); savePressure(x); count++; }
             }
+            JSONArray bo = root.optJSONArray("body"); // stessa regola: dalla 1.8
+            if (bo != null) {
+                db.delete("body", null, null);
+                for (int i = 0; i < bo.length(); i++) { JSONObject o = bo.getJSONObject(i); Body x = new Body(); x.datetime = o.getString("datetime"); x.fat = o.optDouble("fat", 0); x.muscle = o.optDouble("muscle", 0); x.note = o.optString("note"); saveBody(x); count++; }
+            }
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
         return count;
@@ -210,7 +247,8 @@ public class Db extends SQLiteOpenHelper {
     private static void validateImport(JSONObject root) throws Exception {
         if (root.optJSONArray("weights") == null && root.optJSONArray("injections") == null
                 && root.optJSONArray("meals") == null && root.optJSONArray("symptoms") == null
-                && root.optJSONArray("water") == null && root.optJSONArray("pressure") == null)
+                && root.optJSONArray("water") == null && root.optJSONArray("pressure") == null
+                && root.optJSONArray("body") == null)
             throw new IllegalArgumentException("Il file non sembra un backup di Forma.");
         checkDates(root.optJSONArray("weights"), "date", false, "peso");
         checkDates(root.optJSONArray("injections"), "datetime", true, "iniezione");
@@ -222,6 +260,11 @@ public class Db extends SQLiteOpenHelper {
         if (bp != null) for (int i = 0; i < bp.length(); i++)
             if (!validPressure(bp.getJSONObject(i).getInt("sys"), bp.getJSONObject(i).getInt("dia")))
                 throw new IllegalArgumentException("Pressione non valida alla riga " + (i + 1) + ".");
+        JSONArray bo = root.optJSONArray("body");
+        checkDates(bo, "datetime", true, "misure del corpo");
+        if (bo != null) for (int i = 0; i < bo.length(); i++)
+            if (!validBody(bo.getJSONObject(i).optDouble("fat", 0), bo.getJSONObject(i).optDouble("muscle", 0)))
+                throw new IllegalArgumentException("Misura del corpo non valida alla riga " + (i + 1) + ".");
         JSONArray w = root.optJSONArray("weights");
         if (w != null) for (int i = 0; i < w.length(); i++) {
             double kg = w.getJSONObject(i).getDouble("kg");
@@ -244,6 +287,7 @@ public class Db extends SQLiteOpenHelper {
         for (Injection x : injections()) sb.append("iniezione;").append(x.datetime).append(";").append(x.dose).append(" mg ").append(csv(x.site)).append(";").append(csv(x.note)).append("\n");
         for (Meal x : meals()) sb.append("pasto;").append(x.datetime).append(";").append(x.kcal).append(" kcal ").append(x.protein).append("g proteine;").append(csv(x.type + " " + x.descr)).append("\n");
         for (Pressure x : pressures()) sb.append("pressione;").append(x.datetime).append(";").append(x.sys).append("/").append(x.dia).append(" mmHg").append(x.pulse > 0 ? " " + x.pulse + " bpm" : "").append(";").append(csv(x.note)).append("\n");
+        for (Body x : bodies()) sb.append("corpo;").append(x.datetime).append(";grasso ").append(x.fat).append("% muscoli ").append(x.muscle).append(" kg;").append(csv(x.note)).append("\n");
         return sb.toString();
     }
     private static String nz(String s) { return s == null ? "" : s; }

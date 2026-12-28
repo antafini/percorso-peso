@@ -9,9 +9,10 @@
     <!-- Connessione Salute (Android 14+): sola lettura dei dati dell'orologio, chiesta dalla schermata Salute -->
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
-    <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
-    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <!-- tab Corpo -->
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+    <uses-permission android:name="android.permission.health.READ_LEAN_BODY_MASS" />
 
     <!-- Android 11+: per trovare l'app fotocamera da usare con "Foto del pasto" -->
     <queries>
