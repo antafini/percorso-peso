@@ -71,6 +71,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Changelog
 
+- **v1.8.1** — Corpo: solo massa grassa (da Connessione Salute) e massa muscolare (a mano), tolta la massa magra.
 - **v1.8.0** — Nuovo tab Corpo: peso dal diario, massa grassa e massa magra da Connessione Salute, muscoli scritti a mano. Da Connessione Salute si leggono solo battito, sonno, massa grassa e massa magra: tolti pressione (resta a mano) e passi.
 - **v1.7.0** — Nuova sezione Salute (in Altro): battito, pressione, sonno e passi dell'orologio letti da Connessione Salute (Android 14+, sola lettura), pressione anche a mano, uso nei Consigli IA solo se attivato.
 - **v1.6.1** — In Pasti, «Aggiungi pasto» e i pulsanti dell'acqua sono in alto, prima dell'elenco dei pasti.
@@ -151,7 +152,7 @@ Fai un backup ogni tanto: se perdi il telefono senza backup, perdi i dati.
 
 ## Installazione dell'APK
 
-1. Copia `PercorsoPeso-v1.8.0.apk` sul telefono (o scaricalo dalla release GitHub).
+1. Copia `PercorsoPeso-v1.8.1.apk` sul telefono (o scaricalo dalla release GitHub).
 2. Tocca il file e conferma l'installazione. Android potrebbe chiedere di
    consentire l'installazione da questa origine (browser/file manager): accetta.
 3. **Avviso Play Protect**: installando un APK fuori dal Play Store, Google Play

@@ -36,24 +36,6 @@ class HealthData {
     // schermata Corpo
     final List<String> bodyErrors = new ArrayList<>();
     final List<Db.Body> bodies = new ArrayList<>();
-    /** Massa magra per giorno, prima di unirla alle misure. */
-    final Map<String, Double> lean = new TreeMap<>();
-
-    /** Unisce a ogni misura del grasso la massa magra dello stesso giorno. */
-    void joinBody() {
-        for (Db.Body b : bodies) {
-            String day = b.datetime.substring(0, 10);
-            Double l = lean.remove(day);
-            if (l != null) b.lean = l;
-        }
-        for (Map.Entry<String, Double> e : lean.entrySet()) { // massa magra senza il grasso
-            Db.Body b = new Db.Body();
-            b.datetime = e.getKey() + " 12:00"; b.lean = e.getValue(); b.fromWatch = true;
-            bodies.add(b);
-        }
-        lean.clear();
-    }
-
     boolean isEmpty() {
         return beats.isEmpty() && resting.isEmpty() && sleepMin.isEmpty();
     }

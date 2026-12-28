@@ -2320,24 +2320,22 @@ public class MainActivity extends Activity {
         if (linked) refreshIfOld();
         List<Db.Body> l = bodyList();
         List<Db.Weight> ws = db.weights();
-        Db.Body fat = null, muscle = null, lean = null;
+        Db.Body fat = null, muscle = null;
         for (Db.Body b : l) {
             if (fat == null && b.fat > 0) fat = b;
             if (muscle == null && b.muscle > 0) muscle = b;
-            if (lean == null && b.leanKg() > 0) lean = b;
         }
         if (fat != null) hero(SKY_BODY, "Massa grassa", Util.fmt1(fat.fat), "%",
                 capital(Util.fmtDateTime(fat.datetime)) + (fat.fatKg() > 0 ? ", " + Util.fmt1(fat.fatKg()) + " kg" : ""), fatZone(l), 120);
-        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa e muscoli", new LandscapeView(this, BG, GREEN, TEXT), 100);
+        else hero(SKY_BODY, null, "Corpo", "", "Peso, massa grassa e massa muscolare", new LandscapeView(this, BG, GREEN, TEXT), 100);
 
         if (!ws.isEmpty() || fat != null || muscle != null) content.addView(miniStats(new String[][]{
                 {"Peso", ws.isEmpty() ? "—" : Util.fmt1(ws.get(ws.size() - 1).kg) + " kg"},
-                {"Grasso", fat != null && fat.fatKg() > 0 ? Util.fmt1(fat.fatKg()) + " kg" : "—"},
-                muscle != null ? new String[]{"Muscoli", Util.fmt1(muscle.muscle) + " kg"}
-                        : new String[]{"Massa magra", lean != null ? Util.fmt1(lean.leanKg()) + " kg" : "—"}}));
+                {"Massa grassa", fat != null && fat.fatKg() > 0 ? Util.fmt1(fat.fatKg()) + " kg" : "—"},
+                {"Muscolare", muscle != null ? Util.fmt1(muscle.muscle) + " kg" : "—"}}));
         String change = bodyChange(l);
         if (change != null) content.addView(body(change));
-        content.addView(primaryBtn("Aggiungi misura", v -> bodyForm(null)));
+        content.addView(primaryBtn(muscle == null ? "Aggiungi massa muscolare" : "Aggiungi misura", v -> bodyForm(null)));
         if (linked && health == null) content.addView(caption("Leggo i dati dell’orologio…"));
         if (health != null && !health.bodyErrors.isEmpty()) {
             TextView e = caption("Non sono riuscito a leggere: " + String.join(", ", health.bodyErrors) + ".");
@@ -2355,9 +2353,8 @@ public class MainActivity extends Activity {
                 TextView t = body(capital(Util.fmtDateTime(b.datetime))); t.setTypeface(SEMI); t.setPadding(0, 0, 0, 0);
                 col.addView(t);
                 List<String> parts = new ArrayList<>();
-                if (b.fatKg() > 0) parts.add("grasso " + Util.fmt1(b.fatKg()) + " kg");
-                if (b.muscle > 0) parts.add("muscoli " + Util.fmt1(b.muscle) + " kg");
-                else if (b.leanKg() > 0) parts.add("massa magra " + Util.fmt1(b.leanKg()) + " kg");
+                if (b.fatKg() > 0) parts.add("massa grassa " + Util.fmt1(b.fatKg()) + " kg");
+                if (b.muscle > 0) parts.add("massa muscolare " + Util.fmt1(b.muscle) + " kg");
                 String sub = capital(String.join(", ", parts));
                 col.addView(caption((sub.isEmpty() ? "" : sub + "\n") + (b.fromWatch ? "Da Samsung Health" : "Scritta a mano")
                         + (nz(b.note).isEmpty() ? "" : "\n" + b.note)));
@@ -2370,19 +2367,25 @@ public class MainActivity extends Activity {
             if (l.size() > 8) content.addView(linkRow(allBodies ? "Mostra solo le ultime" : "Mostra tutte (" + l.size() + ")", ACCENT,
                     v -> { allBodies = !allBodies; showTab("corpo"); }));
         }
-        content.addView(caption("La massa magra è tutto ciò che non è grasso: muscoli, ma anche acqua e ossa. Connessione Salute non prevede il dato dei soli muscoli: se lo vedi in Samsung Health puoi scriverlo con Aggiungi misura.\n\n"
+        content.addView(caption("La massa grassa arriva da Samsung Health. La massa muscolare va scritta a mano: Samsung Health te la mostra, ma Connessione Salute non la passa alle altre app.\n\n"
                 + "Le misure dell’orologio cambiano con l’acqua che hai bevuto: falle sempre alla stessa ora, meglio al mattino a digiuno, e guarda l’andamento più del singolo valore."));
         if (linked) content.addView(linkRow("Gestisci i permessi", ACCENT, v -> openHealthSettings()));
     }
     boolean allBodies;
 
-    /** Confronto tra la prima e l'ultima misura che hanno il grasso in kg. */
+    /** Variazione dalla prima misura: ogni valore si confronta con la sua prima volta. */
     String bodyChange(List<Db.Body> l) {
-        Db.Body last = null, first = null;
-        for (Db.Body b : l) if (b.fatKg() > 0) { if (last == null) last = b; first = b; }
-        if (last == null || Util.daysBetween(first.datetime, last.datetime) < 1) return null;
-        return "Dal " + monthDay(first.datetime) + ": grasso " + minus(Util.fmtSigned1(last.fatKg() - first.fatKg())) + " kg, massa magra "
-                + minus(Util.fmtSigned1(last.leanKg() - first.leanKg())) + " kg.";
+        Db.Body f1 = null, f2 = null, m1 = null, m2 = null;
+        for (Db.Body b : l) { // dalla più recente
+            if (b.fatKg() > 0) { if (f2 == null) f2 = b; f1 = b; }
+            if (b.muscle > 0) { if (m2 == null) m2 = b; m1 = b; }
+        }
+        List<String> out = new ArrayList<>();
+        if (f1 != null && Util.daysBetween(f1.datetime, f2.datetime) > 0)
+            out.add("Massa grassa " + minus(Util.fmtSigned1(f2.fatKg() - f1.fatKg())) + "\u00A0kg dal " + monthDay(f1.datetime) + ".");
+        if (m1 != null && Util.daysBetween(m1.datetime, m2.datetime) > 0)
+            out.add("Massa muscolare " + minus(Util.fmtSigned1(m2.muscle - m1.muscle)) + "\u00A0kg dal " + monthDay(m1.datetime) + ".");
+        return out.isEmpty() ? null : String.join("\n", out);
     }
     static String monthDay(String iso) {
         return Util.localDate(iso.substring(0, 10)).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.ITALY));
@@ -2410,7 +2413,7 @@ public class MainActivity extends Activity {
         if (!HealthReader.supported()) {
             c.addView(caption("Per leggere le misure dell’orologio serve Android 14 o successivo. Intanto puoi scriverle a mano."));
         } else {
-            c.addView(caption("Forma può leggere massa grassa e massa magra. Il peso resta quello che scrivi tu. In Samsung Health, Impostazioni, Connessione Salute, permetti di condividerli, poi tocca Collega."));
+            c.addView(caption("Forma può leggere la massa grassa. Il peso resta quello che scrivi tu. In Samsung Health, Impostazioni, Connessione Salute, permetti di condividerla, poi tocca Collega."));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
             c.addView(coloredBtn("Collega", GREEN, v -> {
                 if (prefs.getInt("bodyAsked", 0) >= 2) { openHealthSettings(); return; }
@@ -2427,7 +2430,7 @@ public class MainActivity extends Activity {
         EditText fat = numInput("Es. 28,5", existing != null && existing.fat > 0 ? fmtNum(existing.fat) : "");
         f.addView(label("Massa grassa (%)")); f.addView(fat);
         EditText mus = numInput("Es. 34,2", existing != null && existing.muscle > 0 ? fmtNum(existing.muscle) : "");
-        f.addView(label("Muscoli (kg)")); f.addView(mus);
+        f.addView(label("Massa muscolare (kg)")); f.addView(mus);
         EditText note = input("Nota (facoltativa)", existing != null ? existing.note : "", InputType.TYPE_CLASS_TEXT);
         f.addView(label("Nota")); f.addView(note);
         f.addView(caption("Basta uno dei due valori. Il peso lo prendo dal diario."));
@@ -2436,7 +2439,7 @@ public class MainActivity extends Activity {
             Db.Body b = new Db.Body();
             b.id = existing != null ? existing.id : 0; b.datetime = dt[0]; b.note = note.getText().toString().trim();
             b.fat = ft.isEmpty() ? 0 : Util.parseDouble(ft, -1); b.muscle = mt.isEmpty() ? 0 : Util.parseDouble(mt, -1);
-            if (!Db.validBody(b.fat, b.muscle)) { toast("Controlla i valori: grasso da 2 a 75%, muscoli da 5 a 120 kg. Ne serve almeno uno."); return; }
+            if (!Db.validBody(b.fat, b.muscle)) { toast("Controlla i valori: massa grassa da 2 a 75%, muscolare da 5 a 120 kg. Ne serve almeno uno."); return; }
             db.saveBody(b); toast("Misura salvata."); showTab("corpo");
         });
     }

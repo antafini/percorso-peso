@@ -45,11 +45,10 @@ public class Db extends SQLiteOpenHelper {
     /** Pressione in mmHg, scritta a mano. */
     public static class Pressure { public long id; public String datetime, note; public int sys, dia, pulse; }
 
-    /** Composizione corporea: grasso in %, il resto in kg, 0 = non misurato. kg e lean non sono salvati. */
+    /** Composizione corporea: grasso in %, il resto in kg, 0 = non misurato. kg non è salvato. */
     public static class Body {
-        public long id; public String datetime, note; public double fat, muscle, kg, lean; public boolean fromWatch;
+        public long id; public String datetime, note; public double fat, muscle, kg; public boolean fromWatch;
         double fatKg() { return fat > 0 && kg > 0 ? kg * fat / 100 : 0; }
-        double leanKg() { return lean > 0 ? lean : fat > 0 && kg > 0 ? kg - fatKg() : 0; }
     }
 
     // ---- peso ----

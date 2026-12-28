@@ -14,7 +14,6 @@ import android.health.connect.TimeInstantRangeFilter;
 import android.health.connect.datatypes.AggregationType;
 import android.health.connect.datatypes.BodyFatRecord;
 import android.health.connect.datatypes.HeartRateRecord;
-import android.health.connect.datatypes.LeanBodyMassRecord;
 import android.health.connect.datatypes.Record;
 import android.health.connect.datatypes.RestingHeartRateRecord;
 import android.health.connect.datatypes.SleepSessionRecord;
@@ -41,8 +40,8 @@ class HealthReader {
     static final String P = "android.permission.health.";
     static final String BEAT = P + "READ_HEART_RATE", REST = P + "READ_RESTING_HEART_RATE",
             SLEEP = P + "READ_SLEEP";
-    static final String FAT = P + "READ_BODY_FAT", LEAN = P + "READ_LEAN_BODY_MASS";
-    static final String[] ALL = {BEAT, REST, SLEEP}, BODY = {FAT, LEAN};
+    static final String FAT = P + "READ_BODY_FAT";
+    static final String[] ALL = {BEAT, REST, SLEEP}, BODY = {FAT};
     /** Le misure del corpo sono poche: si legge un anno, così si vede l'andamento della dieta. */
     private static final int BODY_DAYS = 365;
 
@@ -103,10 +102,6 @@ class HealthReader {
                 }
                 sleeps.add(new HealthData.Sleep(s.getStartTime().toEpochMilli(), s.getEndTime().toEpochMilli(), (int) (awake / 60)));
             }));
-            if (granted(c, LEAN)) run("massa magra", () -> read("massa magra", LeanBodyMassRecord.class, BODY_DAYS, m -> {
-                double kg = m.getMass().getInGrams() / 1000;
-                if (kg > 0) data.lean.put(day(m.getTime()), kg);
-            }));
             if (granted(c, FAT)) run("massa grassa", () -> read("massa grassa", BodyFatRecord.class, BODY_DAYS, f -> {
                 if (f.getPercentage().getValue() <= 0) return;
                 Db.Body b = new Db.Body();
@@ -117,7 +112,6 @@ class HealthReader {
             step();
         }
 
-        private String day(Instant t) { return t.atZone(ZoneId.systemDefault()).toLocalDate().toString(); }
         private void put(java.util.Map<String, Double> m, String day, Long v) { if (v != null && v > 0) m.put(day, v.doubleValue()); }
 
         private void run(String what, Runnable r) {
@@ -134,7 +128,6 @@ class HealthReader {
             if (finished) return;
             finished = true;
             data.sleepMin = HealthData.sleepByDay(sleeps, ZoneId.systemDefault());
-            data.joinBody();
             data.loadedAt = System.currentTimeMillis();
             done.accept(data);
         }
